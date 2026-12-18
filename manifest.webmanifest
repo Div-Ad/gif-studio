@@ -1,0 +1,25 @@
+{
+  "name": "GIF Studio",
+  "short_name": "GIF Studio",
+  "description": "Animation GIF multi-pistes : calques, transitions, transparence, export optimisé.",
+  "lang": "fr",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "background_color": "#1b1d22",
+  "theme_color": "#1b1d22",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/tile-44.png", "sizes": "44x44", "type": "image/png" },
+    { "src": "icons/mstile-150.png", "sizes": "150x150", "type": "image/png" }
+  ],
+  "file_handlers": [
+    { "action": "./", "accept": { "application/json": [".gifstudio.json"] } }
+  ],
+  "launch_handler": { "client_mode": "focus-existing" }
+}
