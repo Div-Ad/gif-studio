@@ -1,0 +1,2119 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>GIF Studio — animation multi-pistes</title>
+<style>
+:root{--bg:#1b1d22;--p:#24272e;--p2:#2d3139;--b:#3a3f49;--t:#e6e8ec;--m:#9aa1ad;--a:#4f8cff;--a2:#ffb547;--r:#ff5f5f;--hd:210px}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--t);font:13px/1.4 system-ui,Segoe UI,sans-serif}
+body{display:grid;grid-template-rows:auto minmax(0,1fr) 6px var(--tlh,40vh);grid-template-columns:minmax(0,1fr);height:100vh;overflow:hidden}
+body>*{min-width:0}
+button,select,input{font:inherit;color:var(--t);background:var(--p2);border:1px solid var(--b);border-radius:5px;padding:3px 7px}
+button{cursor:pointer}button:hover{border-color:var(--a)}button:disabled{opacity:.4;cursor:default}
+button.primary{background:var(--a);border-color:var(--a);color:#fff;font-weight:600}
+input[type=number]{width:62px}
+input[type=color]{padding:0;width:34px;height:24px}
+header{display:flex;gap:12px;align-items:center;padding:7px 12px;background:var(--p);border-bottom:1px solid var(--b);flex-wrap:wrap}
+header b{font-size:15px;margin-right:2px}
+.pname{color:var(--t);background:var(--p2);border:1px solid var(--b);border-radius:5px;padding:2px 8px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pname.dirty{border-color:var(--a2)}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1f6f3f;color:#fff;padding:9px 16px;border-radius:8px;box-shadow:0 6px 24px #000a;z-index:80;font-weight:600;transition:opacity .3s;pointer-events:none}
+#toast.hide{opacity:0}
+header label{color:var(--m);display:flex;gap:4px;align-items:center}
+.sp{flex:1}
+main{display:grid;grid-template-columns:minmax(0,1fr) 6px var(--pw,310px);min-height:0}
+.split{background:var(--b);transition:background .15s;z-index:5}
+.split:hover,.split.on{background:var(--a)}
+#splitH{cursor:ns-resize}#splitV{cursor:ew-resize}
+body.resizing,body.resizing *{user-select:none!important}
+#stage{display:flex;flex-direction:column;min-width:0;min-height:0}
+#view{flex:1;display:flex;align-items:center;justify-content:center;min-height:0;position:relative;overflow:hidden}
+#cv{background:repeating-conic-gradient(#555 0 25%,#444 0 50%) 0 0/16px 16px;box-shadow:0 0 0 1px var(--b),0 6px 30px #0008}
+#dropHint{position:absolute;inset:20px;border:2px dashed var(--b);border-radius:12px;display:flex;align-items:center;justify-content:center;color:var(--m);font-size:16px;text-align:center;pointer-events:none}
+#view.over #dropHint{border-color:var(--a);color:var(--a);display:flex!important;background:#4f8cff10}
+#transport{display:flex;gap:6px;align-items:center;justify-content:center;padding:6px;border-top:1px solid var(--b);background:var(--p)}
+#fLabel{min-width:190px;text-align:center;color:var(--m);font-variant-numeric:tabular-nums}
+#selInfo{color:var(--a2);font-variant-numeric:tabular-nums;border-left:1px solid var(--b);padding-left:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:55%}
+#selInfo:empty{display:none}
+#marq{position:absolute;border:1px solid var(--a2);background:#ffb54722;z-index:9;pointer-events:none}
+aside{background:var(--p);border-left:1px solid var(--b);overflow:auto;display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;gap:2px;position:sticky;top:0;background:var(--p);z-index:2;padding:8px 8px 0;border-bottom:1px solid var(--b)}
+.tabs button{border-radius:6px 6px 0 0;border-bottom:none;background:transparent;color:var(--m)}
+.tabs button.on{background:var(--p2);color:var(--t);border-color:var(--b)}
+.pane{padding:12px;flex:1}.pane.hidden{display:none}
+#help h3{margin:14px 0 6px;font-size:13px}#help h3:first-child{margin-top:0}#help ul{margin:0;padding-left:18px}#help li{margin:4px 0;line-height:1.4}
+.kb{border-collapse:collapse;width:100%}.kb td{padding:3px 4px;vertical-align:top;border-bottom:1px solid var(--b)}.kb td:first-child{white-space:nowrap;width:1%}
+.fhead{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px}.fhead b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px;position:sticky;top:41px;background:var(--p);padding:4px 0;z-index:1}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--tile,86px),1fr));gap:6px}
+.tile{position:relative;border:2px solid transparent;border-radius:6px;background:repeating-conic-gradient(#555 0 25%,#444 0 50%) 0 0/10px 10px;cursor:grab;overflow:hidden;aspect-ratio:1}
+.tile img{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
+.tile span{position:absolute;left:0;right:0;bottom:0;font-size:10px;background:#000a;padding:1px 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile.sel{border-color:var(--a2)}
+#bCut.on{background:#e6c200;color:#000;border-color:#e6c200;font-weight:600}
+body.cut .lane[data-lane],body.cut .lane[data-lane] .blk{cursor:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24'><text x='2' y='19' font-size='18'>✂</text></svg>") 11 12,crosshair}
+body.cut .hh,body.cut .jn{display:none}
+.cutl{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#ff4d4d;z-index:6;pointer-events:none}.cutl.no{background:#ff4d4d55}
+.cutl[data-lb]::after{content:attr(data-lb);position:absolute;top:1px;left:4px;background:#ff4d4d;color:#fff;font-size:10px;padding:0 4px;border-radius:3px;white-space:nowrap}
+.ins.rep{border:2px solid #e6c200!important;background:#e6c20033!important}.ins.insm{border-left:3px solid #4dd0ff!important}
+.tile.upd{border-color:#e6c200}.tile.upd::before{content:'nouvelle version';position:absolute;top:2px;left:2px;background:#e6c200;color:#000;font-size:9px;padding:0 3px;border-radius:3px;z-index:1}
+.fupd{background:#4a3f00;border:1px solid #e6c200;border-radius:6px;padding:8px;margin:8px 0;font-size:12px;line-height:1.4}.fupd .btns{margin-top:6px}
+#bReload.warn{background:#e6c200;color:#000;border-color:#e6c200;font-weight:600}
+.tile.used::after{content:'✓';position:absolute;top:2px;right:3px;background:#1f6f3f;color:#fff;border-radius:50%;width:16px;height:16px;font-size:11px;text-align:center;line-height:16px}
+.fdrop{border:2px dashed var(--b);border-radius:10px;padding:18px 12px;text-align:center;color:var(--m);margin-top:6px}
+.fdrop.over,#folder.over .fgrid{outline:2px dashed var(--a);outline-offset:3px}
+#suggest{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:var(--p);border:1px solid var(--a);border-radius:10px;padding:10px 14px;box-shadow:0 8px 30px #000b;display:flex;gap:10px;align-items:center;z-index:20;white-space:nowrap}
+#suggest.hidden{display:none}
+aside h3{margin:0 0 10px;font-size:14px}
+aside label{display:flex;gap:6px;align-items:center;margin:8px 0;color:var(--m);flex-wrap:wrap}
+aside select{max-width:100%}
+.muted{color:var(--m)}
+.btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.danger{border-color:#ff5f5f66;color:#ffb0b0}
+.thumbbig{background:repeating-conic-gradient(#555 0 25%,#444 0 50%) 0 0/12px 12px;border-radius:6px;padding:4px;text-align:center}
+.thumbbig img{max-width:100%;max-height:120px;display:block;margin:auto}
+kbd{background:var(--p2);border:1px solid var(--b);border-radius:3px;padding:0 4px;font-size:11px}
+#tl{display:flex;flex-direction:column;border-top:1px solid var(--b);background:var(--p);min-height:0}
+#tlbar{display:flex;gap:6px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--b);flex-wrap:wrap}
+#tlscroll{flex:1;overflow:auto;position:relative;min-width:0;min-height:0}
+#tlinner{position:relative;min-width:100%;width:max-content}
+.row{display:flex;border-bottom:1px solid var(--b);position:relative;--th:66px}
+.rsz{position:absolute;left:0;right:0;bottom:-4px;height:7px;cursor:ns-resize;z-index:8}
+.rsz:hover,.rsz.on{background:#4f8cff88}
+.endb{font-size:10px;color:var(--a2);border:1px solid #ffb54766;border-radius:3px;padding:0 3px;white-space:nowrap}
+.hd.compact{padding:2px 6px;justify-content:center}
+#ctx label.ctxrow{display:flex;gap:8px;align-items:center;padding:6px 10px;color:var(--m)}
+#ctx label.ctxrow input{flex:1}
+.hd{width:var(--hd);flex:none;position:sticky;left:0;z-index:6;background:var(--p2);border-right:1px solid var(--b);padding:5px 6px;display:flex;flex-direction:column;gap:4px;justify-content:center;overflow:hidden}
+.row.active .hd{box-shadow:inset 3px 0 0 var(--a)}
+.hd .l1,.hd .l2{display:flex;gap:4px;align-items:center}
+.hd input.tn{flex:1;min-width:0;padding:2px 4px}
+.hd button,.hd select{padding:1px 5px;font-size:12px}
+.hd input[type=range]{width:70px}
+.lane{position:relative;height:var(--th);flex:none}
+.row.ruler{position:sticky;top:0;z-index:7;background:var(--p)}
+.row.ruler .lane{height:24px;cursor:pointer;background-color:var(--p);background-image:linear-gradient(90deg,var(--b) 1px,transparent 1px)}
+.row.ruler .hd{padding:3px 6px;font-size:11px;color:var(--m);justify-content:center}
+.rl span{position:absolute;top:2px;font-size:10px;color:var(--m);padding-left:3px;border-left:1px solid var(--m);height:20px;white-space:nowrap}
+.blk{position:absolute;top:min(5px,12%);bottom:min(5px,12%);border-radius:5px;overflow:hidden;border:1px solid #0006;cursor:grab;user-select:none;font-size:11px}
+.blk .lb{position:absolute;left:3px;bottom:2px;right:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px #000;pointer-events:none}
+.blk.img{background:#39404d no-repeat center/contain}
+.blk.gap{background:repeating-linear-gradient(45deg,#2b2f37 0 6px,#333844 6px 12px);color:var(--m)}
+.blk.trans{background:linear-gradient(90deg,#4f8cff55,#ffb54755);border:1px dashed #ffb547aa;text-align:center}
+.blk.trans .ic{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:16px;pointer-events:none}
+/* piste basse : icône et nombre de frames côte à côte, ou seulement le nombre si c'est trop étroit */
+.blk.trans.inl,.blk.trans.noic{display:flex;align-items:center;justify-content:center;gap:3px}
+.blk.trans.inl .ic,.blk.trans.inl .lb,.blk.trans.noic .lb{position:static;inset:auto;font-size:11px;line-height:1}
+.blk.trans.inl .ic{font-size:12px;display:inline}
+.blk.trans.noic .ic{display:none}
+.blk.sel{outline:2px solid var(--a2);outline-offset:-1px;z-index:2;filter:brightness(1.15)}
+.hh{position:absolute;top:0;bottom:0;width:7px;cursor:ew-resize;z-index:3}
+.hh.l{left:0}.hh.r{right:0}
+.hh:hover,.blk.sel .hh{background:#ffb54788}
+.hh::after{content:'';position:absolute;top:35%;bottom:35%;left:3px;width:1px;background:#fff9}
+#ctx{position:fixed;z-index:60;background:var(--p);border:1px solid var(--b);border-radius:7px;padding:4px;min-width:230px;box-shadow:0 8px 30px #000a;max-height:92vh;overflow:auto}
+#ctx div.dis small{opacity:1}
+#ctx.hidden{display:none}
+#ctx div{padding:6px 10px;border-radius:4px;cursor:pointer}
+#ctx div:hover{background:var(--a);color:#fff}
+#ctx div.dis{opacity:.35;pointer-events:none}
+#ctx hr{border:0;border-top:1px solid var(--b);margin:4px 0}
+.presets{display:flex;gap:4px;flex-wrap:wrap}.presets button{padding:2px 8px}
+.jn{position:absolute;top:calc(min(5px,12%) + 2px);width:14px;height:14px;padding:0;border-radius:50%;font-size:11px;line-height:12px;z-index:2;background:var(--a2);color:#000;border:none;opacity:.25;font-weight:700}
+.lane:hover .jn{opacity:.9}
+.jn:hover{opacity:1!important;transform:scale(1.25)}
+.ins{position:absolute;top:0;bottom:0;width:3px;background:var(--a);z-index:4;pointer-events:none}
+.ins.ghost{top:3px;bottom:3px;background:#4f8cff40;border:2px solid var(--a);border-radius:5px;color:#fff;font-size:11px;padding:2px 4px;white-space:nowrap}
+.ins .gcut{position:absolute;top:-2px;bottom:-2px;width:2px;margin-left:-1px;background:var(--a)}
+.ins .gtr{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(135deg,#ffb54755 0 4px,transparent 4px 8px)}
+#ph{position:absolute;top:0;bottom:0;background:#ff5f5f33;border-left:2px solid var(--r);z-index:4;pointer-events:none}
+#phg{position:absolute;top:0;width:16px;height:24px;margin-left:-8px;background:var(--r);clip-path:polygon(0 0,100% 0,100% 60%,50% 100%,0 60%);cursor:ew-resize;z-index:2}
+#ph .line{position:absolute;left:-5px;top:0;bottom:0;width:8px;pointer-events:auto;cursor:ew-resize}
+#rzg{position:absolute;top:0;bottom:0;width:0;border-left:2px dashed var(--a2);z-index:8;pointer-events:none}
+#rzl{position:absolute;top:2px;transform:translateX(-50%);background:var(--a2);color:#000;font-weight:700;font-size:11px;padding:1px 6px;border-radius:4px;white-space:nowrap;z-index:3;pointer-events:none;box-shadow:0 2px 6px #0008}
+.row.ruler .lane{cursor:ew-resize}
+body.scrub,body.scrub *{cursor:ew-resize!important;user-select:none!important}
+.hd{cursor:grab}.hd input,.hd select,.hd button{cursor:auto}
+.row.drop-before{box-shadow:inset 0 3px 0 var(--a)}.row.drop-after{box-shadow:inset 0 -3px 0 var(--a)}
+.row.dragging{opacity:.5}
+.grip2{color:var(--m);cursor:grab;padding:0 2px;font-size:14px;line-height:1}
+.modal{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;z-index:50}
+.modal.hidden{display:none}
+.box{background:var(--p);border:1px solid var(--b);border-radius:10px;padding:18px 20px;width:440px;max-width:95vw}
+.box h3{margin:0 0 12px}
+.box label{display:flex;gap:8px;align-items:center;margin:9px 0;color:var(--m)}
+.box progress{width:100%;margin-top:10px}
+.xbox{width:900px;max-height:94vh;overflow:auto}.xcols{display:flex;gap:18px;align-items:flex-start}.xleft{flex:1;min-width:0}.xright{width:360px;flex:none;position:sticky;top:0}
+.xh{margin:-4px 0 8px 0;font-size:11.5px;line-height:1.4;color:var(--m);opacity:.85}
+.xpbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+#xPrev{height:300px;overflow:auto;border:1px solid var(--b);border-radius:6px;background:repeating-conic-gradient(#bbb 0 25%,#fff 0 50%) 0 0/16px 16px;display:flex;cursor:zoom-in}
+#xPrev canvas{margin:auto;display:block;image-rendering:pixelated}
+.xfr input{flex:1}
+@media (max-width:820px){.xcols{flex-direction:column}.xright{width:100%;position:static}}
+#xInfo{margin-top:10px;padding:8px;background:var(--p2);border-radius:6px;color:var(--m)}
+</style>
+</head>
+<body>
+<header>
+  <b>🎞️ GIF Studio</b><span id="projName" class="pname" title=""></span>
+  <label>Taille <input id="iW" type="number" min="1"> × <input id="iH" type="number" min="1"> px</label>
+  <label title="Le GIF stocke les délais en centièmes de seconde : 0,02 / 0,03 / 0,04 / 0,05 s sont exacts">FPS <input id="iFps" type="number" min="1" max="100" step="any" list="fpsList"><datalist id="fpsList"><option value="12"><option value="15"><option value="20"><option value="24"><option value="25"><option value="30"><option value="33.33"><option value="50"></datalist> · 1 frame = <input id="iFd" type="number" min="0.01" max="1" step="0.01" style="width:70px"> s</label>
+  <label>Image par défaut <input id="iDef" type="number" min="1"> frames</label>
+  <label title="Durée d'une nouvelle transition (elle se pose sur la coupe, rien ne se décale)">Transition <input id="iTD" type="number" min="1"> f</label>
+  <label>Lecture <select id="iLoop"><option value="0">en boucle</option><option value="1">1 fois</option><option value="2">2 fois</option><option value="3">3 fois</option><option value="5">5 fois</option></select></label>
+  <span class="sp"></span>
+  <button id="bNew">Nouveau</button>
+  <button id="bOpen" title="Ctrl+O">Ouvrir…</button>
+  <button id="bSave" title="Ctrl+S">Enregistrer</button>
+  <button id="bSaveAs" title="Ctrl+Maj+S">Enregistrer sous…</button>
+  <button id="bExport" class="primary">Exporter…</button>
+</header>
+<main>
+  <section id="stage">
+    <div id="view"><canvas id="cv" width="1" height="1"></canvas><div id="dropHint">Déposez des images ou un dossier ici<br><small>La 1ʳᵉ image fixe la taille de l'animation</small></div>
+    <div id="suggest" class="hidden">📁 Afficher les autres images du dossier ? <button class="primary" id="sgYes">Oui</button><button id="sgNo">Non</button></div></div>
+    <div id="transport">
+      <button id="tFirst" title="Début">⏮</button><button id="tPrev" title="Frame précédente (←)">◀</button>
+      <button id="tPlay" title="Lecture (Espace)" style="min-width:44px">▶</button>
+      <button id="tNext" title="Frame suivante (→)">▶︎|</button><button id="tLast" title="Fin">⏭</button>
+      <span id="fLabel"></span><span id="selInfo" title="Sélection : ← → pour déplacer d'une frame, Maj+← → de 5 frames"></span>
+    </div>
+  </section>
+  <div id="splitV" class="split" title="Glisser pour redimensionner"></div>
+  <aside id="side">
+    <div class="tabs"><button data-tab="props" class="on">Propriétés</button><button data-tab="folder">📁 Dossier</button><button data-tab="help" title="Raccourcis et astuces">⌨ Aide</button></div>
+    <div id="props" class="pane"></div>
+    <div id="folder" class="pane hidden"></div>
+    <div id="help" class="pane hidden">
+<h3>Raccourcis clavier</h3>
+<table class="kb">
+<tr><td><kbd>Espace</kbd></td><td>Lecture / pause</td></tr>
+<tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Déplace la sélection d'une frame (sans sélection : la tête de lecture)</td></tr>
+<tr><td><kbd>Maj</kbd>+<kbd>←</kbd> <kbd>→</kbd></td><td>Idem, par pas de 5 frames</td></tr>
+<tr><td><kbd>L</kbd> / <kbd>R</kbd></td><td>Aligne les éléments sélectionnés à gauche / à droite</td></tr>
+<tr><td><kbd>Suppr</kbd></td><td>Supprime la sélection</td></tr>
+<tr><td><kbd>Échap</kbd></td><td>Désélectionne</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>A</kbd></td><td>Sélectionne toute la piste</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>D</kbd></td><td>Duplique la sélection</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>Annuler</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>Z</kbd></td><td>Rétablir</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>Enregistrer le projet (écrase le fichier)</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>S</kbd></td><td>Enregistrer sous…</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>O</kbd></td><td>Ouvrir un projet</td></tr>
+</table>
+
+<h3>Souris : sélection</h3>
+<ul>
+<li><b>Clic</b> : sélectionne (la tête de lecture ne bouge pas). <b>Ctrl+clic</b> : ajoute / retire. <b>Maj+clic</b> : plage sur la piste.</li>
+<li><b>Lasso</b> : tirer depuis une zone vide d'une piste ; tout élément <i>touché</i> est sélectionné, vides compris, sur plusieurs pistes. Ctrl/Maj = ajouter à la sélection.</li>
+<li><b>Maj + tirer sur un élément</b> : lance le lasso même en partant d'un élément.</li>
+<li><b>Clic sur une zone vide</b> : place la tête de lecture et désélectionne.</li>
+</ul>
+
+<h3>Souris : déplacer et étirer</h3>
+<ul>
+<li><b>Glisser un élément</b> : le pose à la frame exacte affichée. Avec plusieurs éléments sélectionnés (même sur plusieurs pistes), <b>tout le groupe bouge</b> du même décalage.</li>
+<li><b>Ctrl + glisser</b> : copie au lieu de déplacer.</li>
+<li><b>Poignée droite</b> : allonge / raccourcit et <b>pousse</b> la suite. <b>Poignée gauche</b> : la fin reste en place, un vide apparaît avant.</li>
+<li><b>Ctrl + poignée</b> : <b>écrase</b> les voisins au lieu de les pousser (en raccourcissant, un vide comble la place). Ctrl peut être enfoncé ou relâché pendant le geste.</li>
+<li>Étirer plusieurs éléments sélectionnés les modifie tous de la même valeur.</li>
+<li>Les <b>transitions collées</b> à un élément voyagent avec lui (glisser, flèches, alignement, bord gauche).</li>
+</ul>
+
+<h3>Ciseau</h3>
+<ul>
+<li><kbd>C</kbd> : sort le <b>ciseau</b> (curseur ✂, trait rouge à la frame visée). Clic sur un élément = le couper en deux, avec les mêmes réglages des deux côtés.</li>
+<li><b>Maj + clic</b> : coupe <b>toutes les pistes</b> à cette frame.</li>
+<li><kbd>D</kbd> ou <kbd>V</kbd> (comme Premiere) ou <kbd>Échap</kbd> : retour à la sélection. Bouton « ✂ Ciseau » sous la timeline aussi.</li>
+</ul>
+
+<h3>Glisser une image (Dossier ou Explorateur) sur la timeline</h3>
+<ul>
+<li><b>Sur une image</b> : la <b>remplace</b> en gardant sa durée, sa place, son cadrage et ses transitions.</li>
+<li><b>Ctrl</b> : l'<b>insère</b> entre deux éléments, la suite est poussée.</li>
+<li><b>Ctrl+Maj</b> : <b>coupe</b> l'élément sous la souris et insère la nouvelle image au milieu.</li>
+<li>Sur un vide ou après la fin : la pose à la frame visée.</li>
+<li>L'encadré pendant le glisser indique ce qui va se passer (jaune = remplacer, bleu = insérer).</li>
+</ul>
+
+<h3>Transitions</h3>
+<ul>
+<li>Clic droit sur des éléments voisins sélectionnés → <b>Créer la (les) transition(s)</b> : une transition entre chaque paire voisine, sur toutes les pistes à la fois. Astuce : un lasso sur tes images + les vides, puis clic droit.</li>
+<li>Une transition se pose <b>sur la coupe</b> et prend ses frames aux deux images (moitié / moitié) : rien ne se décale. À côté d'un vide, elle prend tout dans le vide (fondu d'entrée / de sortie).</li>
+<li>Durée par défaut : champ <b>Transition … f</b> en haut. Changer la durée la garde centrée sur sa coupe.</li>
+<li>Clic droit sur une ou plusieurs transitions : type et sens, pour toutes d'un coup.</li>
+</ul>
+
+<h3>Vides</h3>
+<ul>
+<li>Clic droit → <b>Ajouter une frame vide après</b>, puis étirer sa poignée droite pour pousser toute la suite.</li>
+<li>Clic droit sur un vide → <b>Supprimer l'espace</b> (resserre). Ou tous les espaces de la piste.</li>
+</ul>
+
+<h3>Timeline</h3>
+<ul>
+<li><b>Molette</b> : zoom autour du curseur. <b>Molette latérale</b> ou <b>Maj+molette</b> : défilement horizontal.</li>
+<li><b>Molette sur les noms de pistes</b> ou <b>Ctrl+molette</b> : défilement vertical.</li>
+<li><b>Tête de lecture</b> : attraper la règle ou la poignée jaune et glisser (défile aux bords).</li>
+<li><b>Pistes</b> : glisser l'en-tête (⠿) pour réordonner ; piste du haut = premier plan. Bas de piste : hauteur (double-clic = défaut). Curseur global de hauteur en bas.</li>
+<li><b>⋯</b> d'une piste : fin de piste (disparaît / fige / boucle), opacité, hauteur, suppression.</li>
+<li>Clic droit → <b>Aligner sur la tête de lecture</b>, <b>Faire démarrer la piste à la frame…</b></li>
+<li>Les séparateurs entre zones se glissent pour redimensionner.</li>
+</ul>
+
+<h3>Fichiers</h3>
+<ul>
+<li>La 1ʳᵉ image déposée fixe la taille de l'animation.</li>
+<li>Après le 1ᵉʳ dépôt, l'app propose d'afficher les autres images du dossier (onglet 📁 Dossier) : double-clic ou glisser une vignette sur la timeline.</li>
+<li><b>Enregistrer</b> garde un projet modifiable ; <b>Exporter…</b> produit le GIF (ou une séquence PNG).</li>
+<li><b>Nouvelles versions</b> : dans l'onglet 📁 Dossier, <b>⟳</b> relit le dossier et repère les images du projet qui ont changé (vignettes « nouvelle version » en jaune, encadré <b>Remplacer / Ignorer</b>). La vérification se fait aussi toute seule quand tu reviens dans la fenêtre : le bouton ⟳ sous la timeline passe alors en jaune.</li>
+<li><b>Version A ⇄ B</b> : après un remplacement, clic droit sur l'image → « Revenir à la version précédente » (et re-clic pour revenir). L'ancienne version est gardée tant que la page reste ouverte (pas dans le fichier projet).</li>
+<li>Image modifiée dans ton logiciel de dessin ? <b>⟳ Recharger les images</b> (sous la timeline, ou clic droit) relit les fichiers du dossier source par leur nom : durées, positions et transitions sont gardées. Le projet garde sa propre copie des images tant que tu ne recharges pas.</li>
+<li>Projet vide : bouton <b>↺ Rouvrir « … »</b> en haut des Propriétés pour reprendre le dernier projet.</li>
+</ul>
+</div>
+  </aside>
+</main>
+<div id="splitH" class="split" title="Glisser pour redimensionner (double-clic : taille par défaut)"></div>
+<section id="tl">
+  <div id="tlbar">
+    <button id="bTrack">+ Piste</button>
+    <button id="bAddImg">+ Images…</button>
+    <button id="bCut" title="Ciseau : cliquer sur un élément pour le couper (Maj = toutes les pistes). C = ciseau, D ou V = sélection, Échap = sortir">✂ Ciseau (C)</button>
+    <button id="bReload" title="Relit dans le dossier source les images que vous avez modifiées (durées et positions conservées)">⟳ Recharger les images</button>
+    <button id="bGap" title="Insère un vide (transparent) après la sélection">+ Vide</button>
+    <button id="bTrans" title="Sélectionnez 2 éléments adjacents (Ctrl+clic)">⇄ Transition entre la sélection</button>
+    <span class="sp"></span>
+    <button id="bUndo" title="Ctrl+Z">↶ Annuler</button><button id="bRedo" title="Ctrl+Maj+Z">↷ Rétablir</button>
+    <label class="muted" title="Hauteur de toutes les pistes (molette dessus pour ajuster) — chaque piste se règle aussi en tirant son bord bas">Hauteur <input id="iTH" type="range" min="22" max="160" value="66" style="width:80px"></label>
+    <label class="muted">Zoom <input id="iZoom" type="range" min="0.5" max="80" step="0.5" value="8" title="Ou molette sur la timeline (Maj+molette : défiler)"></label>
+  </div>
+  <div id="tlscroll"><div id="tlinner"></div></div>
+</section>
+
+<div id="modal" class="modal hidden"><div class="box xbox">
+  <h3>Exporter</h3>
+  <div class="xcols"><div class="xleft">
+  <label>Format <select id="xFmt">
+    <option value="gif">GIF animé (.gif)</option>
+    <option value="png">Séquence PNG pleine qualité (.zip)</option>
+  </select></label>
+  <div id="gifOpts">
+    <label>Échelle <input id="xScale" type="number" min="5" max="400" value="100"> % <span id="xDim" class="muted"></span></label>
+    <p class="xh">Réduire l'échelle allège beaucoup le fichier (50 % ≈ 4× plus léger).</p>
+    <label><input type="checkbox" id="xTransp" checked> Conserver la transparence</label>
+    <p class="xh">Coché : les zones transparentes de tes images restent transparentes (on voit le fond de l'email à travers). Décoché : elles sont remplies avec la couleur ci-dessous.</p>
+    <label><span id="xMatteL">Couleur des bords adoucis</span> <input type="color" id="xMatte" value="#ffffff"></label>
+    <p class="xh" id="xMatteH"></p>
+    <div id="xThrBox">
+      <label>Tolérance de transparence <input type="range" id="xThr" min="1" max="254" value="3"> <span id="xThrV">1 %</span></label>
+      <p class="xh">Le GIF ne connaît que « transparent » ou « opaque ». Un pixel <b>moins opaque</b> que ce seuil devient transparent, les autres deviennent pleins. <b>Bas</b> : garde les ombres et bords flous. <b>Haut</b> : bords plus nets, ombres légères supprimées. <b>1 %</b> (réglage d'Animation Shop) garde quasiment tout et mélange les bords avec la couleur ci-dessus. Regarde les bords dans l'aperçu →</p>
+    </div>
+    <label>Palette <select id="xPal"><option value="global" selected>Une seule pour toute l'animation (stable)</option><option value="frame">Une par frame (plus précise, peut scintiller)</option></select></label>
+    <p class="xh">Avec une seule palette, les couleurs ne « respirent » pas d'une frame à l'autre : plus de scintillement dans les fondus. C'est le réglage d'Animation Shop.</p>
+    <label>Couleurs max <input type="number" id="xColors" min="2" max="256" value="256"></label>
+    <p class="xh">256 = meilleure qualité. Moins de couleurs = fichier plus léger, mais risque de bandes.</p>
+    <label>Tramage <select id="xDither"><option value="0">Aucun : aplats nets (dessins, logos, texte)</option><option value="0.5">Léger : compromis</option><option value="1" selected>Complet : dégradés et photos (comme Animation Shop)</option></select></label>
+    <p class="xh">Un GIF n'a que 256 couleurs. Le tramage mélange des petits points de couleurs pour imiter les nuances manquantes : sans tramage, les dégradés font des « marches » ; avec, ils sont lisses mais avec un léger grain. Passe la loupe à 200 % dans l'aperçu pour comparer.</p>
+    <label><input type="checkbox" id="xMerge" checked> Fusionner les frames identiques (fichier plus léger, même rendu)</label>
+    <label><input type="checkbox" id="xOptim" checked> Frames minimales + pixels identiques transparents</label>
+    <p class="xh">Comme Animation Shop : chaque frame ne contient que la zone qui change, et les pixels qui ne bougent pas ne sont pas réécrits. Même rendu, fichier bien plus léger (et pas de grain qui « grouille » sur les zones fixes).</p>
+  </div>
+  </div>
+  <div class="xright" id="xPrevBox">
+    <div class="xpbar"><b>Aperçu du GIF</b>
+      <select id="xZoom" title="Loupe"><option value="fit">Ajusté</option><option value="1">100 %</option><option value="2">200 %</option><option value="4">400 %</option></select></div>
+    <div id="xPrev" title="Maintenir le clic : image d'origine"><canvas id="xCan"></canvas></div>
+    <label class="xfr">Frame <input type="range" id="xFrame" min="0" value="0"> <span id="xFrameV"></span></label>
+    <p class="xh">Damier = transparent. <b>Maintiens le clic</b> sur l'aperçu pour voir l'original.</p>
+  </div></div>
+  <div id="xInfo"></div>
+  <progress id="xProg" value="0" max="1" hidden></progress>
+  <div class="btns" style="justify-content:flex-end"><button id="xCancel">Fermer</button><button id="xGo" class="primary">Exporter</button></div>
+</div></div>
+
+<div id="ctx" class="hidden"></div>
+<div id="durModal" class="modal hidden"><div class="box">
+  <h3>Durée de chaque élément</h3>
+  <p class="muted" id="dCount"></p>
+  <label>Durée <input type="number" id="dVal" min="0.001" step="any" value="1" style="width:90px">
+    <select id="dUnit"><option value="f">frames</option><option value="s">secondes</option><option value="ms">millisecondes</option></select></label>
+  <div class="presets" id="dPresets"></div>
+  <div id="dInfo" class="muted" style="margin-top:10px"></div>
+  <label><input type="checkbox" id="dTrans"> Appliquer aussi aux transitions sélectionnées</label>
+  <div class="btns" style="justify-content:flex-end"><button id="dCancel">Annuler</button><button id="dOk" class="primary">Appliquer</button></div>
+</div></div>
+<input type="file" id="fImg" accept="image/*" multiple hidden>
+<input type="file" id="fProj" accept=".json,application/json" hidden>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const uid = () => Math.random().toString(36).slice(2, 10);
+const HD = 210;
+const mk = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, w); c.height = Math.max(1, h); return c; };
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/* ===================== ÉTAT ===================== */
+let S;
+function newTrack(n) { return { id: uid(), name: 'Piste ' + n, visible: true, opacity: 1, end: 'hide', items: [] }; }
+function fresh() { return { w: 0, h: 0, fps: 24, loop: 0, defFrames: 12, transDef: 12, images: {}, tracks: [newTrack(1)], sel: [], cur: 0, zoom: 8, active: null, playing: false }; }
+S = fresh(); S.active = S.tracks[0].id;
+
+const TR = {
+  fade: { label: 'Fondu enchaîné' },
+  through: { label: 'Fondu via transparent (A sort, puis B entre)' },
+  push: { label: 'Pousser — A et B glissent ensemble', dirs: 1 },
+  cover: { label: 'Recouvrir — B glisse par-dessus A', dirs: 1 },
+  uncover: { label: 'Découvrir — A glisse et révèle B', dirs: 1 },
+  wipe: { label: 'Volet net', dirs: 1 },
+  softwipe: { label: 'Volet doux (bord fondu)', dirs: 1 },
+  iris: { label: 'Cercle qui s\'ouvre' },
+  irisclose: { label: 'Cercle qui se ferme' },
+  zoom: { label: 'Fondu zoom (traversée)' },
+  blur: { label: 'Fondu flou (morph doux)' },
+  dissolve: { label: 'Dissolution (pixels)' },
+};
+const DIRS = { right: '→ vers la droite', left: '← vers la gauche', down: '↓ vers le bas', up: '↑ vers le haut' };
+const EASE = { linear: 'Linéaire', ease: 'Doux (entrée + sortie)', in: 'Accélère', out: 'Ralentit' };
+const ICON = { fade: '◐', through: '◑', push: '⇉', cover: '⇥', uncover: '↦', wipe: '▌', softwipe: '▒', iris: '◯', irisclose: '◉', zoom: '⤢', blur: '≈', dissolve: '░' };
+function ease(p, e) { switch (e) { case 'ease': return p * p * (3 - 2 * p); case 'in': return p * p; case 'out': return 1 - (1 - p) * (1 - p); default: return p; } }
+
+/* ===================== UNDO ===================== */
+const undoS = [], redoS = [];
+const state = () => JSON.stringify({ w: S.w, h: S.h, tracks: S.tracks });
+function snap() { undoS.push(state()); if (undoS.length > 150) undoS.shift(); redoS.length = 0; }
+function restore(js) { const o = JSON.parse(js); S.w = o.w; S.h = o.h; S.tracks = o.tracks; S.sel = S.sel.filter(id => findItem(id)); if (!S.tracks.find(t => t.id === S.active)) S.active = S.tracks[0]?.id; cache.clear(); renderAll(); }
+function undo() { if (!undoS.length) return; redoS.push(state()); restore(undoS.pop()); }
+function redo() { if (!redoS.length) return; undoS.push(state()); restore(redoS.pop()); }
+
+/* ===================== MODÈLE ===================== */
+function findItem(id) { for (const t of S.tracks) { const i = t.items.findIndex(x => x.id === id); if (i >= 0) return { t, i, it: t.items[i] }; } return null; }
+const trackOf = id => S.tracks.find(t => t.id === id);
+const fpsTxt = () => +S.fps.toFixed(2);
+const trackLen = t => t.items.reduce((a, b) => a + b.frames, 0);
+const total = () => Math.max(1, ...S.tracks.map(trackLen));
+const activeTrack = () => trackOf(S.active) || S.tracks[0];
+function normalize(t) {
+  const its = t.items;
+  for (let i = its.length - 1; i >= 0; i--) if (its[i].frames <= 0) its.splice(i, 1);
+  // vides consécutifs fusionnés
+  for (let i = its.length - 1; i > 0; i--) if (its[i].type === 'gap' && its[i - 1].type === 'gap') { its[i - 1].frames += its[i].frames; its.splice(i, 1); }
+  // pas deux transitions consécutives, pas de transition entre deux "riens"
+  for (let i = its.length - 1; i >= 0; i--) {
+    const it = its[i]; if (it.type !== 'trans') continue;
+    const p = its[i - 1], n = its[i + 1], empty = x => !x || x.type === 'gap';
+    if ((p && p.type === 'trans') || (empty(p) && empty(n))) its.splice(i, 1);
+  }
+}
+// pose un groupe d'éléments pour qu'il commence exactement à la frame F (crée/absorbe du vide)
+function placeAt(t, unit, F) {
+  const U = unit.reduce((a, b) => a + b.frames, 0), gap = n => ({ id: uid(), type: 'gap', frames: n });
+  let acc = 0;
+  for (let i = 0; i < t.items.length; i++) {
+    const it = t.items[i], end = acc + it.frames;
+    if (F < end) {
+      if (it.type === 'gap') {
+        const before = F - acc, after = end - F, rest = after - U, rep = [];
+        if (before > 0) rep.push(gap(before)); rep.push(...unit); if (rest > 0) rep.push(gap(rest));
+        t.items.splice(i, 1, ...rep);
+      } else t.items.splice(F - acc < it.frames / 2 ? i : i + 1, 0, ...unit); // sur un bloc : avant/après (décale la suite)
+      return;
+    }
+    acc = end;
+  }
+  if (F > acc) t.items.push(gap(F - acc));
+  t.items.push(...unit);
+}
+// retire un groupe en laissant un vide à sa place (le reste de la piste ne bouge pas)
+function liftOut(t, unit) {
+  const i = t.items.indexOf(unit[0]), U = unit.reduce((a, b) => a + b.frames, 0);
+  t.items.splice(i, unit.length, { id: uid(), type: 'gap', frames: U });
+  normalize(t);
+  while (t.items.length && t.items[t.items.length - 1].type === 'gap') t.items.pop();
+}
+function startFrameOf(t, it) { let a = 0; for (const x of t.items) { if (x === it) return a; a += x.frames; } return a; }
+function trackState(t, f) {
+  const L = trackLen(t); if (!L) return null;
+  if (f >= L) {
+    if (t.end === 'hide') return null;
+    if (t.end === 'loop') f %= L;
+    else { if (t.items[t.items.length - 1].type === 'trans') return null; f = L - 1; }
+  }
+  let acc = 0;
+  for (let i = 0; i < t.items.length; i++) {
+    const it = t.items[i];
+    if (f < acc + it.frames) {
+      if (it.type === 'trans') {
+        const p = t.items[i - 1], n = t.items[i + 1];
+        return { trans: it, prev: p && p.type !== 'trans' ? p : null, next: n && n.type !== 'trans' ? n : null, p: (f - acc + 1) / (it.frames + 1) };
+      }
+      return { item: it };
+    }
+    acc += it.frames;
+  }
+  return null;
+}
+
+/* ===================== RENDU ===================== */
+const cache = new Map();
+function itemCanvas(it) {
+  if (!it || it.type !== 'image') return null;
+  const img = S.images[it.img]; if (!img || !img.el) return null;
+  const key = [it.img, it.fit, it.dx, it.dy, it.scale, S.w, S.h].join('|');
+  let c = cache.get(key); if (c) return c;
+  if (cache.size > 300) cache.clear();
+  c = mk(S.w, S.h); const x = c.getContext('2d');
+  let s = 1; const iw = img.w, ih = img.h, W = S.w, H = S.h;
+  let dw, dh;
+  if (it.fit === 'stretch') { dw = W; dh = H; }
+  else { if (it.fit === 'contain') s = Math.min(W / iw, H / ih); else if (it.fit === 'cover') s = Math.max(W / iw, H / ih); dw = iw * s; dh = ih * s; }
+  const k = (it.scale || 100) / 100; dw *= k; dh *= k;
+  x.imageSmoothingQuality = 'high';
+  x.drawImage(img.el, (W - dw) / 2 + (+it.dx || 0), (H - dh) / 2 + (+it.dy || 0), dw, dh);
+  cache.set(key, c); return c;
+}
+let T1, T2, OUT, MASK, NOISE, sizeKey = '';
+function ensureTemps() {
+  const k = S.w + 'x' + S.h; if (k === sizeKey) return; sizeKey = k;
+  T1 = mk(S.w, S.h); T2 = mk(S.w, S.h); OUT = mk(S.w, S.h); MASK = mk(S.w, S.h); NOISE = null;
+}
+function masked(c, tmp, maskFn, mode) {
+  if (!c) return null; const x = tmp.getContext('2d');
+  x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.clearRect(0, 0, tmp.width, tmp.height); x.drawImage(c, 0, 0);
+  x.globalCompositeOperation = mode === 'in' ? 'destination-in' : 'destination-out'; maskFn(x); x.globalCompositeOperation = 'source-over';
+  return tmp;
+}
+function drawTransition(out, A, B, p, tr) {
+  const W = S.w, H = S.h, o = out.getContext('2d');
+  o.setTransform(1, 0, 0, 1, 0, 0); o.globalAlpha = 1; o.filter = 'none'; o.globalCompositeOperation = 'source-over';
+  o.clearRect(0, 0, W, H); o.globalCompositeOperation = 'lighter';
+  const d = tr.dir || 'right', vx = d === 'right' ? 1 : d === 'left' ? -1 : 0, vy = d === 'down' ? 1 : d === 'up' ? -1 : 0;
+  const draw = (c, a = 1, x = 0, y = 0) => { if (!c || a <= 0) return; o.globalAlpha = Math.min(1, a); o.drawImage(c, x, y); o.globalAlpha = 1; };
+  const clipDraw = (c, r, x = 0, y = 0) => { if (!c || r[2] <= 0 || r[3] <= 0) return; o.save(); o.beginPath(); o.rect(r[0], r[1], r[2], r[3]); o.clip(); o.drawImage(c, x, y); o.restore(); };
+  const split = () => { // [zone nouvelle, zone ancienne]
+    const pw = Math.round(p * W), ph = Math.round(p * H);
+    if (vx === 1) return [[0, 0, pw, H], [pw, 0, W - pw, H]];
+    if (vx === -1) return [[W - pw, 0, pw, H], [0, 0, W - pw, H]];
+    if (vy === 1) return [[0, 0, W, ph], [0, ph, W, H - ph]];
+    return [[0, H - ph, W, ph], [0, 0, W, H - ph]];
+  };
+  const off = k => [Math.round(k * vx * W), Math.round(k * vy * H)];
+  switch (tr.kind) {
+    case 'through': if (p < .5) draw(A, 1 - 2 * p); else draw(B, 2 * p - 1); break;
+    case 'push': { const a = off(p), b = off(p - 1); draw(A, 1, a[0], a[1]); draw(B, 1, b[0], b[1]); break; }
+    case 'cover': { const [nz, oz] = split(), b = off(p - 1); clipDraw(A, oz); clipDraw(B, nz, b[0], b[1]); break; }
+    case 'uncover': { const [nz, oz] = split(), a = off(p); clipDraw(B, nz); clipDraw(A, oz, a[0], a[1]); break; }
+    case 'wipe': { const [nz, oz] = split(); clipDraw(A, oz); clipDraw(B, nz); break; }
+    case 'softwipe': {
+      const L = vx ? W : H, band = Math.max(1, L * .25), pos = p * (L + band);
+      const pt = s => vx === 1 ? [s, 0] : vx === -1 ? [W - s, 0] : vy === 1 ? [0, s] : [0, H - s];
+      const [x0, y0] = pt(pos - band), [x1, y1] = pt(pos);
+      const mf = x => { const g = x.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H); };
+      draw(masked(B, T1, mf, 'in')); draw(masked(A, T2, mf, 'out')); break;
+    }
+    case 'iris': case 'irisclose': {
+      const R = Math.hypot(W, H) / 2, soft = R * .08, q = tr.kind === 'iris' ? p : 1 - p, r = q * (R + soft);
+      const r0 = Math.max(0, r - soft), r1 = Math.max(r0 + .01, r);
+      const mf = x => { const g = x.createRadialGradient(W / 2, H / 2, r0, W / 2, H / 2, r1); g.addColorStop(0, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H); };
+      const inner = tr.kind === 'iris' ? B : A, outer = tr.kind === 'iris' ? A : B;
+      draw(masked(inner, T1, mf, 'in')); draw(masked(outer, T2, mf, 'out')); break;
+    }
+    case 'zoom': {
+      const ds = (c, s, a) => { if (!c || a <= 0) return; o.globalAlpha = a; o.drawImage(c, W / 2 - W * s / 2, H / 2 - H * s / 2, W * s, H * s); o.globalAlpha = 1; };
+      ds(A, 1 + .3 * p, 1 - p); ds(B, .7 + .3 * p, p); break;
+    }
+    case 'blur': {
+      const mb = Math.max(2, Math.min(W, H) * .04);
+      if (A) { o.filter = `blur(${(p * mb).toFixed(2)}px)`; draw(A, 1 - p); }
+      if (B) { o.filter = `blur(${((1 - p) * mb).toFixed(2)}px)`; draw(B, p); }
+      o.filter = 'none'; break;
+    }
+    case 'dissolve': {
+      if (!NOISE) { NOISE = new Uint8Array(W * H); for (let i = 0; i < NOISE.length; i++) NOISE[i] = Math.random() * 255; }
+      const mx = MASK.getContext('2d'), id = mx.createImageData(W, H), dd = id.data, s = .12, th = p * (1 + s);
+      for (let i = 0; i < NOISE.length; i++) dd[i * 4 + 3] = clamp((th - NOISE[i] / 255) / s, 0, 1) * 255;
+      mx.putImageData(id, 0, 0);
+      const mf = x => x.drawImage(MASK, 0, 0);
+      draw(masked(B, T1, mf, 'in')); draw(masked(A, T2, mf, 'out')); break;
+    }
+    default: draw(A, 1 - p); draw(B, p);
+  }
+  o.globalCompositeOperation = 'source-over'; o.globalAlpha = 1;
+}
+function renderFrame(f, ctx, bg) {
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  ctx.clearRect(0, 0, S.w, S.h);
+  if (bg) { ctx.fillStyle = bg; ctx.fillRect(0, 0, S.w, S.h); }
+  if (!S.w) return;
+  ensureTemps();
+  for (let i = S.tracks.length - 1; i >= 0; i--) {
+    const t = S.tracks[i]; if (!t.visible) continue;
+    const st = trackState(t, f); if (!st) continue;
+    let c;
+    if (st.item) c = itemCanvas(st.item);
+    else { drawTransition(OUT, itemCanvas(st.prev), itemCanvas(st.next), ease(st.p, st.trans.ease), st.trans); c = OUT; }
+    if (c) { ctx.globalAlpha = t.opacity; ctx.drawImage(c, 0, 0); ctx.globalAlpha = 1; }
+  }
+}
+
+/* ===================== APERÇU ===================== */
+const cv = $('#cv'), cx = cv.getContext('2d');
+function fitCanvas() {
+  const v = $('#view'), W = S.w || 1, H = S.h || 1;
+  const s = Math.min(1, (v.clientWidth - 30) / W, (v.clientHeight - 30) / H);
+  cv.style.width = Math.max(1, W * s) + 'px'; cv.style.height = Math.max(1, H * s) + 'px';
+}
+function drawPreview() {
+  if (cv.width !== (S.w || 1) || cv.height !== (S.h || 1)) { cv.width = S.w || 1; cv.height = S.h || 1; fitCanvas(); }
+  renderFrame(S.cur, cx);
+  const tot = total();
+  $('#fLabel').textContent = `frame ${S.cur + 1} / ${tot} · ${(S.cur / S.fps).toFixed(2)} s / ${(tot / S.fps).toFixed(2)} s`;
+  $('#dropHint').style.display = S.w ? 'none' : 'flex';
+  movePH();
+}
+function seek(f) { S.cur = clamp(Math.round(f), 0, total() - 1); drawPreview(); }
+function movePH() { const ph = $('#ph'); if (ph) { ph.style.left = (HD + S.cur * S.zoom) + 'px'; ph.style.width = Math.max(2, S.zoom) + 'px'; } const g = $('#phg'); if (g) g.style.left = (S.cur * S.zoom + 1) + 'px'; }
+function togglePlay() {
+  S.playing = !S.playing; $('#tPlay').textContent = S.playing ? '⏸' : '▶';
+  if (!S.playing) return;
+  const t0 = performance.now(), f0 = S.cur;
+  const tick = now => { if (!S.playing) return; const f = (f0 + Math.floor((now - t0) * S.fps / 1000)) % total(); if (f !== S.cur) { S.cur = f; drawPreview(); } requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+}
+
+/* ===================== TIMELINE ===================== */
+function updSelInfo() {
+  const el = $('#selInfo'); if (!el) return;
+  const fs = S.sel.map(findItem).filter(Boolean);
+  if (!fs.length) { el.textContent = ''; return; }
+  const sec = f => (f / S.fps).toFixed(2).replace('.', ',');
+  const spans = fs.map(f => { const st = startFrameOf(f.t, f.it); return { st, en: st + f.it.frames }; });
+  const st = Math.min(...spans.map(x => x.st)), en = Math.max(...spans.map(x => x.en)), len = en - st;
+  let name;
+  if (fs.length > 1) name = `${fs.length} éléments`;
+  else { const it = fs[0].it; name = it.type === 'image' ? (S.images[it.img]?.name || 'image') : it.type === 'gap' ? 'vide' : TR[it.kind].label.split(' —')[0]; }
+  el.textContent = `|– F${st + 1}  ·  ${len} f · ${sec(len)} s  ·  –| F${en}  ·  ${name}`;
+}
+let nudgeT = 0;
+function nudgeSel(d) {
+  const fs = S.sel.map(findItem).filter(Boolean); if (!fs.length) return;
+  const spans = selSpans(fs);
+  const minSt = Math.min(...spans.map(x => x.st)); if (minSt + d < 0) d = -minSt; if (!d) return;
+  if (performance.now() - nudgeT > 800) snap(); nudgeT = performance.now(); // appuis rapprochés = 1 seul Ctrl+Z
+  for (const sp of spans) { liftOut(sp.t, sp.unit); placeAt(sp.t, sp.unit, sp.st + d); normalize(sp.t); }
+  renderTL(); renderProps(); drawPreview(); updTitle();
+}
+function renderTL() {
+  const tot = total(), z = S.zoom, sc = $('#tlscroll');
+  const laneW = Math.max(tot * z + 300, sc.clientWidth - HD);
+  let h = `<div class="row ruler"><div class="hd" title="La piste du haut est au premier plan">▲ premier plan · ${S.w ? S.w + '×' + S.h + ' · ' + fpsTxt() + ' fps' : 'aucune image'}</div><div class="lane rl" data-ruler="1" style="width:${laneW}px;background-size:${z}px 100%">`;
+  const step = z * S.fps < 50 ? Math.ceil(50 / (z * S.fps)) : 1;
+  for (let s = 0; s * S.fps <= tot + S.fps * step; s += step) h += `<span style="left:${s * S.fps * z}px">${s}s · f${Math.round(s * S.fps) + 1}</span>`;
+  h += `<div id="phg" title="Glisser la tête de lecture"></div></div></div>`;
+  for (const t of S.tracks) {
+    const th = t.h || 66, endB = t.end === 'hold' ? '<span class="endb" title="Fige la dernière image après la fin">fige</span>' : t.end === 'loop' ? '<span class="endb" title="Boucle après la fin">boucle</span>' : '';
+    const opB = t.opacity < 1 ? `<span class="endb" title="Opacité">${Math.round(t.opacity * 100)}%</span>` : '';
+    h += `<div class="row ${t.id === S.active ? 'active' : ''}" data-t="${t.id}" style="--th:${th}px"><div class="hd${th < 40 ? ' compact' : ''}">
+      <div class="l1"><span class="grip2" title="Glisser pour réordonner la piste">⠿</span><input class="tn" data-ta="name" value="${esc(t.name)}">${endB}${opB}<button data-ta="vis" title="Afficher/masquer">${t.visible ? '👁' : '—'}</button><button data-ta="menu" title="Options de la piste">⋯</button></div>
+    </div><div class="lane" data-lane="${t.id}" style="width:${laneW}px">`;
+    let acc = 0;
+    t.items.forEach((it, i) => {
+      const prev = t.items[i - 1];
+      if (it.type !== 'trans' && (!prev || prev.type !== 'trans')) h += `<button class="jn" data-jn="${i}" style="left:${acc * z - 22}px" title="Insérer une transition ici">+</button>`;
+      const sel = S.sel.includes(it.id) ? ' sel' : '';
+      const st = `left:${acc * z}px;width:${it.frames * z}px`;
+      const hh = it.frames * z >= 14 ? '<div class="hh l" title="Glisser pour raccourcir/allonger (laisse un espace avant)"></div><div class="hh r" title="Glisser pour raccourcir/allonger"></div>' : '<div class="hh r"></div>';
+      if (it.type === 'image') { const im = S.images[it.img]; h += `<div class="blk img${sel}" draggable="true" data-i="${it.id}" style="${st};background-image:url(${im ? im.thumb : ''})" title="${esc(im ? im.name : '')} — ${it.frames} frames">${hh}<div class="lb">${it.frames}f · ${esc(im ? im.name : '?')}</div></div>`; }
+      else if (it.type === 'gap') h += `<div class="blk gap${sel}" draggable="true" data-i="${it.id}" style="${st}" title="Espace vide — ${it.frames} frames (clic droit : supprimer l'espace)">${hh}<div class="lb">vide ${it.frames}f</div></div>`;
+      else h += `<div class="blk trans${sel}${th < 40 ? (it.frames * z >= 46 ? ' inl' : ' noic') : ''}" draggable="true" data-i="${it.id}" style="${st}" title="${esc(TR[it.kind].label)} — ${it.frames} frames">${hh}<div class="ic">${ICON[it.kind] || '⇄'}</div><div class="lb">${it.frames}f</div></div>`;
+      acc += it.frames;
+    });
+    if (t.items.length && t.items[t.items.length - 1].type !== 'trans') h += `<button class="jn" data-jn="${t.items.length}" style="left:${acc * z - 22}px" title="Transition de sortie (vers rien)">+</button>`;
+    if (!t.items.length) h += `<div class="muted" style="position:absolute;left:10px;top:24px;pointer-events:none">Déposez des images sur cette piste</div>`;
+    h += `</div><div class="rsz" data-rsz="${t.id}" title="Glisser pour changer la hauteur (double-clic : taille normale)"></div></div>`;
+  }
+  h += `<div id="ph"><div class="line"></div></div>`;
+  $('#tlinner').innerHTML = h;
+  updSelInfo();
+  movePH();
+}
+function laneIndex(t, x) {
+  const f = x / S.zoom; let acc = 0;
+  for (let i = 0; i < t.items.length; i++) { if (f < acc + t.items[i].frames / 2) return i; acc += t.items[i].frames; }
+  return t.items.length;
+}
+function laneX(e, lane) { return e.clientX - lane.getBoundingClientRect().left; }
+
+const tli = $('#tlinner');
+tli.addEventListener('click', e => {
+  const row = e.target.closest('.row[data-t]');
+  if (!row) return;
+  const t = trackOf(row.dataset.t);
+  if (e.target.closest('.hd')) { const a = e.target.dataset.ta; if (a && e.target.tagName === 'BUTTON') trackAction(t, a, e.target); if (S.active !== t.id) { S.active = t.id; document.querySelectorAll('.row').forEach(r => r.classList.toggle('active', r.dataset.t === t.id)); } return; }
+  if (justMarq) { justMarq = false; return; }
+  S.active = t.id;
+  const jn = e.target.closest('.jn');
+  if (jn) { insertTrans(t, +jn.dataset.jn); return; }
+  const lane = e.target.closest('.lane'); const x = laneX(e, lane);
+  const blk = e.target.closest('.blk');
+  if (blk) {
+    showTab('props');
+    if (justResized) { justResized = false; return; }
+    const id = blk.dataset.i;
+    const a = S.anchor && findItem(S.anchor), b = findItem(id);
+    if (e.shiftKey && a && a.t === b.t) { // plage
+      const [i0, i1] = a.i < b.i ? [a.i, b.i] : [b.i, a.i];
+      const range = t.items.slice(i0, i1 + 1).map(x => x.id);
+      S.sel = (e.ctrlKey || e.metaKey) ? [...new Set([...S.sel, ...range])] : range;
+    } else if (e.ctrlKey || e.metaKey || e.shiftKey) { S.sel = S.sel.includes(id) ? S.sel.filter(s => s !== id) : [...S.sel, id]; S.anchor = id; }
+    else { S.sel = [id]; S.anchor = id; }
+  } else if (!(e.ctrlKey || e.shiftKey)) S.sel = [];
+  if (!blk) S.cur = clamp(Math.floor(x / S.zoom), 0, total() - 1); // la tête de lecture ne bouge que sur un clic dans le vide
+  renderTL(); renderProps(); drawPreview();
+});
+tli.addEventListener('change', e => {
+  const row = e.target.closest('.row[data-t]'); if (!row) return; const t = trackOf(row.dataset.t), a = e.target.dataset.ta;
+  snap();
+  if (a === 'name') t.name = e.target.value || t.name;
+  renderTL(); drawPreview();
+});
+function trackAction(t, a, el) {
+  const i = S.tracks.indexOf(t);
+  if (a === 'vis') { snap(); t.visible = !t.visible; }
+  if (a === 'menu') { trackMenu(t, el); return; }
+  if (a === 'del') { if (t.items.length && !confirm(`Supprimer « ${t.name} » et son contenu ?`)) return; snap(); S.tracks.splice(i, 1); if (!S.tracks.length) S.tracks.push(newTrack(1)); S.active = S.tracks[0].id; }
+  renderAll();
+}
+// poignées de durée
+let rz = null, justResized = false;
+tli.addEventListener('pointerdown', e => {
+  const hh = e.target.closest('.hh'); if (!hh || e.button !== 0) return;
+  e.preventDefault(); e.stopPropagation();
+  const f = findItem(hh.parentElement.dataset.i); if (!f) return;
+  if (!S.sel.includes(f.it.id)) { S.sel = [f.it.id]; S.anchor = f.it.id; }
+  // toute la sélection est étirée de la même valeur
+  const ids = S.sel.filter(id => findItem(id)), tracks = [...new Set(ids.map(id => findItem(id).t))];
+  rz = { id: f.it.id, ids, side: hh.classList.contains('l') ? 'l' : 'r', x0: e.clientX, t: f.t, tracks, bases: tracks.map(t => JSON.stringify(t.items)), gapIds: Object.fromEntries(ids.map(id => [id, uid()])), before: state(), moved: false };
+});
+// Ctrl + poignée = mode « écrasement » : on passe par-dessus les voisins (ils sont rognés/supprimés)
+// et, en raccourcissant, un vide comble la place : rien d'autre ne bouge
+function eatFrom(t, i, n, dir) { // retire n frames aux éléments à partir de l'index i, vers la droite (+1) ou la gauche (-1)
+  while (n > 0 && i >= 0 && i < t.items.length) {
+    const x = t.items[i];
+    if (x.frames <= n) { n -= x.frames; t.items.splice(i, 1); if (dir < 0) i--; }
+    else { x.frames -= n; n = 0; }
+  }
+}
+function resizeItem(t, id, side, d, gapId, ow) {
+  const i = t.items.findIndex(x => x.id === id); if (i < 0) return;
+  const it = t.items[i], o = it.frames;
+  if (it.type === 'trans') { resizeTrans(t, i, side, d); return; }
+  if (ow && side === 'r') {
+    if (d > 0) { it.frames = o + d; eatFrom(t, i + 1, d, 1); }
+    else if (d < 0) { const nf = Math.max(1, o + d), fr = o - nf; it.frames = nf; const nx = t.items[i + 1];
+      if (fr && nx) { if (nx.type === 'gap') nx.frames += fr; else t.items.splice(i + 1, 0, { id: gapId, type: 'gap', frames: fr }); } }
+    return;
+  }
+  if (ow && side === 'l' && d < 0) { // élargir vers la gauche par-dessus ce qui précède
+    let g = Math.min(-d, t.items.slice(0, i).reduce((a, x) => a + x.frames, 0));
+    it.frames = o + g; eatFrom(t, i - 1, g, -1); return;
+  }
+  if (ow && side === 'l' && d > 0) { // raccourcir par la gauche : un vide prend la place
+    const nf = Math.max(1, o - d), fr = o - nf; it.frames = nf; const pv = t.items[i - 1];
+    if (fr) { if (pv && pv.type === 'gap') pv.frames += fr; else t.items.splice(i, 0, { id: gapId, type: 'gap', frames: fr }); }
+    return;
+  }
+  if (side === 'r') it.frames = Math.max(1, o + d);
+  else if (t.items[i - 1] && t.items[i - 1].type === 'trans') { // transition collée à gauche : elle suit le bord (montage « roulé »)
+    const tr = t.items[i - 1], P = t.items[i - 2];
+    let dd = Math.min(d, o - 1); // l'image garde au moins 1 frame
+    if (P) { if (dd < 0) dd = Math.max(dd, -(P.frames - 1)); P.frames += dd; }
+    else if (dd > 0) t.items.splice(i - 1, 0, { id: gapId, type: 'gap', frames: dd });
+    it.frames = o - dd; void tr;
+  } else {
+    const prev = t.items[i - 1];
+    if (d > 0) { // raccourcit par la gauche : la fin reste en place, un espace apparaît avant
+      const nf = Math.max(1, o - d), freed = o - nf; it.frames = nf;
+      if (freed) { if (prev && prev.type === 'gap') prev.frames += freed; else t.items.splice(i, 0, { id: gapId, type: 'gap', frames: freed }); }
+    } else if (d < 0) { // allonge par la gauche : mange l'espace précédent s'il existe
+      const g = -d; it.frames = o + g;
+      if (prev && prev.type === 'gap') { prev.frames -= Math.min(g, prev.frames); if (prev.frames <= 0) t.items.splice(i - 1, 1); }
+    }
+  }
+}
+window.addEventListener('pointermove', e => {
+  if (!rz) return;
+  const d = Math.round((e.clientX - rz.x0) / S.zoom);
+  rz.tracks.forEach((tr, k) => tr.items = JSON.parse(rz.bases[k]));
+  if (d) rz.moved = true;
+  rz.ow = e.ctrlKey || e.metaKey; // Ctrl peut être enfoncé/relâché pendant le geste
+  for (const id of rz.ids) { const f = findItem(id); if (f) resizeItem(f.t, id, rz.side, d, rz.gapIds[id], rz.ow); }
+  const t = rz.t, it = t.items.find(x => x.id === rz.id); if (!it) { renderTL(); return; }
+  renderTL(); renderProps(); drawPreview();
+  // repère : la borne étirée remonte jusqu'à la règle, avec la durée
+  const st = startFrameOf(t, it), edge = rz.side === 'r' ? st + it.frames : st;
+  const g = document.createElement('div'); g.id = 'rzg'; g.style.left = (HD + edge * S.zoom - 1) + 'px'; tli.appendChild(g);
+  const lb = document.createElement('div'); lb.id = 'rzl'; lb.style.left = edge * S.zoom + 'px';
+  lb.textContent = `${(it.frames / S.fps).toFixed(2).replace('.', ',')} s · ${it.frames} f  →  ${rz.side === 'r' ? 'fin' : 'début'} à ${(edge / S.fps).toFixed(2).replace('.', ',')} s${rz.ids.length > 1 ? `  (${d > 0 ? '+' : ''}${d} f sur ${rz.ids.length} éléments)` : ''}${rz.ow ? '  · ✂ écrase les voisins' : '  · Ctrl = écraser au lieu de pousser'}`;
+  tli.querySelector('.row.ruler .lane').appendChild(lb);
+});
+window.addEventListener('pointerup', () => {
+  if (!rz) return;
+  if (rz.moved) { undoS.push(rz.before); redoS.length = 0; justResized = true; setTimeout(() => justResized = false, 50); }
+  rz.tracks.forEach(normalize); rz = null; S.sel = S.sel.filter(id => findItem(id)); renderAll();
+});
+// sélection au lasso : depuis une zone vide, tout élément TOUCHÉ est sélectionné (vides exclus)
+let marq = null, justMarq = false;
+tli.addEventListener('pointerdown', e => {
+  if (e.button !== 0 || !e.target.closest('.lane[data-lane]') || e.target.closest('.jn,.rsz,#ph,.hh')) return;
+  if (e.target.closest('.blk') && !e.shiftKey) return; // Maj : le lasso part même depuis un élément
+  const r = tli.getBoundingClientRect();
+  marq = { x0: e.clientX - r.left, y0: e.clientY - r.top, base: (e.ctrlKey || e.shiftKey || e.metaKey) ? [...S.sel] : [], moved: false, id: e.pointerId };
+});
+tli.addEventListener('pointermove', e => {
+  if (!marq) return;
+  const r = tli.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  if (!marq.moved) { if (Math.hypot(x - marq.x0, y - marq.y0) < 5) return; marq.moved = true; tli.setPointerCapture(marq.id); document.body.classList.add('resizing'); }
+  let el = $('#marq'); if (!el) { el = document.createElement('div'); el.id = 'marq'; tli.appendChild(el); }
+  const L = Math.min(x, marq.x0), T = Math.min(y, marq.y0), W = Math.abs(x - marq.x0), H = Math.abs(y - marq.y0);
+  Object.assign(el.style, { left: L + 'px', top: T + 'px', width: W + 'px', height: H + 'px' });
+  const box = { l: r.left + L, t: r.top + T, r: r.left + L + W, b: r.top + T + H }, hit = [];
+  tli.querySelectorAll('.blk').forEach(b => {
+    const q = b.getBoundingClientRect();
+    const on = q.left <= box.r && q.right >= box.l && q.top <= box.b && q.bottom >= box.t;
+    if (on) hit.push(b.dataset.i);
+  });
+  S.sel = [...new Set([...marq.base, ...hit])];
+  tli.querySelectorAll('.blk').forEach(b => b.classList.toggle('sel', S.sel.includes(b.dataset.i)));
+  updSelInfo();
+});
+tli.addEventListener('pointerup', () => {
+  if (!marq) return; const m = marq; marq = null;
+  if (!m.moved) return;
+  document.body.classList.remove('resizing'); $('#marq')?.remove();
+  justMarq = true; setTimeout(() => justMarq = false, 50);
+  S.anchor = S.sel[S.sel.length - 1] || null; if (S.sel.length) showTab('props');
+  renderTL(); renderProps();
+});
+// hauteur d'une piste : tirer son bord bas
+let thd = null;
+tli.addEventListener('pointerdown', e => {
+  const r = e.target.closest('.rsz'); if (!r || e.button !== 0) return;
+  e.preventDefault(); e.stopPropagation();
+  const t = trackOf(r.dataset.rsz); thd = { t, y0: e.clientY, h0: t.h || 66, row: r.parentElement, el: r, before: state() };
+  r.classList.add('on'); tli.setPointerCapture(e.pointerId); document.body.classList.add('resizing');
+});
+tli.addEventListener('pointermove', e => {
+  if (!thd) return;
+  const h = clamp(Math.round(thd.h0 + e.clientY - thd.y0), 22, 220); thd.t.h = h;
+  thd.row.style.setProperty('--th', h + 'px'); thd.row.querySelector('.hd').classList.toggle('compact', h < 40);
+});
+tli.addEventListener('pointerup', () => {
+  if (!thd) return; const d = thd; thd = null; document.body.classList.remove('resizing');
+  if ((d.t.h || 66) !== d.h0) { undoS.push(d.before); redoS.length = 0; }
+  renderTL(); syncHeader(); updTitle();
+});
+tli.addEventListener('dblclick', e => { const r = e.target.closest('.rsz'); if (!r) return; snap(); trackOf(r.dataset.rsz).h = 66; renderTL(); syncHeader(); });
+// hauteur de toutes les pistes
+let thSnapped = false;
+$('#iTH').addEventListener('input', e => { if (!thSnapped) { snap(); thSnapped = true; } const v = +e.target.value; S.tracks.forEach(t => t.h = v); renderTL(); updTitle(); });
+$('#iTH').addEventListener('change', () => { thSnapped = false; });
+$('#iTH').addEventListener('wheel', e => { e.preventDefault(); const el = e.target; el.value = +el.value + (e.deltaY < 0 ? 4 : -4); el.dispatchEvent(new Event('input')); thSnapped = false; }, { passive: false });
+// molette : zoom sur les pistes ; défilement vertical sur les en-têtes de pistes ou avec Ctrl ; Maj = horizontal
+$('#tlscroll').addEventListener('wheel', e => {
+  const sc = $('#tlscroll');
+  if (e.shiftKey) return;
+  if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { e.preventDefault(); sc.scrollLeft += e.deltaX; return; } // molette latérale (ou pavé tactile) : défilement horizontal
+  if (e.ctrlKey || e.metaKey || e.target.closest('.hd')) { e.preventDefault(); sc.scrollTop += e.deltaY; return; }
+  e.preventDefault();
+  const mx = e.clientX - sc.getBoundingClientRect().left - HD;
+  const fAt = (sc.scrollLeft + mx) / S.zoom;
+  S.zoom = clamp(S.zoom * Math.pow(1.0015, -e.deltaY), 0.5, 80);
+  renderTL(); $('#iZoom').value = S.zoom;
+  sc.scrollLeft = fAt * S.zoom - mx;
+}, { passive: false });
+// tête de lecture : attraper (règle, poignée ou ligne) et glisser, avec défilement auto aux bords
+let scrub = null;
+tli.addEventListener('pointerdown', e => {
+  if (e.button !== 0 || !(e.target.closest('.row.ruler .lane') || e.target.closest('#ph'))) return;
+  e.preventDefault(); scrub = { id: e.pointerId }; tli.setPointerCapture(e.pointerId); document.body.classList.add('scrub');
+  if (S.playing) togglePlay();
+  scrubTo(e.clientX);
+});
+function scrubTo(cx) {
+  const sc = $('#tlscroll'), r = sc.getBoundingClientRect();
+  const x = cx - r.left - HD + sc.scrollLeft;
+  seek(Math.floor(x / S.zoom));
+  scrub.cx = cx;
+}
+tli.addEventListener('pointermove', e => { if (scrub) scrubTo(e.clientX); });
+const endScrub = () => { if (!scrub) return; scrub = null; document.body.classList.remove('scrub'); };
+tli.addEventListener('pointerup', endScrub); tli.addEventListener('pointercancel', endScrub);
+(function autoScroll() { // défilement auto quand on tire la tête de lecture vers un bord
+  if (scrub && scrub.cx != null) {
+    const sc = $('#tlscroll'), r = sc.getBoundingClientRect(), L = r.left + HD, R = r.right - 20;
+    if (scrub.cx > R) sc.scrollLeft += Math.min(40, (scrub.cx - R) / 2 + 4);
+    else if (scrub.cx < L + 10 && sc.scrollLeft > 0) sc.scrollLeft -= Math.min(40, (L + 10 - scrub.cx) / 2 + 4);
+    scrubTo(scrub.cx);
+  }
+  requestAnimationFrame(autoScroll);
+})();
+// réordonner les pistes en glissant leur en-tête
+let tdrag = null;
+tli.addEventListener('pointerdown', e => {
+  const hd = e.target.closest('.row[data-t] .hd');
+  if (!hd || e.button !== 0 || e.target.closest('input,select,button')) return;
+  e.preventDefault(); const row = hd.parentElement;
+  tdrag = { id: row.dataset.t, y0: e.clientY, moved: false }; tli.setPointerCapture(e.pointerId);
+});
+tli.addEventListener('pointermove', e => {
+  if (!tdrag) return;
+  if (!tdrag.moved && Math.abs(e.clientY - tdrag.y0) < 4) return;
+  tdrag.moved = true;
+  const rows = [...tli.querySelectorAll('.row[data-t]')];
+  rows.forEach(r => r.classList.remove('drop-before', 'drop-after', 'dragging'));
+  rows.find(r => r.dataset.t === tdrag.id)?.classList.add('dragging');
+  let to = rows.length;
+  for (let i = 0; i < rows.length; i++) { const b = rows[i].getBoundingClientRect(); if (e.clientY < b.top + b.height / 2) { to = i; break; } }
+  tdrag.to = to;
+  if (to < rows.length) rows[to].classList.add('drop-before'); else rows[rows.length - 1].classList.add('drop-after');
+});
+tli.addEventListener('pointerup', () => {
+  if (!tdrag) return; const d = tdrag; tdrag = null;
+  if (!d.moved || d.to == null) { tli.querySelectorAll('.row').forEach(r => r.classList.remove('drop-before', 'drop-after', 'dragging')); return; }
+  const from = S.tracks.findIndex(t => t.id === d.id); let to = d.to; if (to > from) to--;
+  if (to !== from) { snap(); const [t] = S.tracks.splice(from, 1); S.tracks.splice(to, 0, t); }
+  S.active = d.id; renderAll();
+});
+// séparateurs redimensionnables (mémorisés)
+const LS = { get: k => { try { return localStorage.getItem(k); } catch { return LS.m[k]; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { LS.m[k] = v; } }, del: k => { try { localStorage.removeItem(k); } catch { delete LS.m[k]; } }, m: {} };
+function applySizes() {
+  const tlh = +LS.get('gs.tlh'), pw = +LS.get('gs.pw');
+  if (tlh) document.body.style.setProperty('--tlh', tlh + 'px'); else document.body.style.removeProperty('--tlh');
+  if (pw) document.body.style.setProperty('--pw', pw + 'px'); else document.body.style.removeProperty('--pw');
+}
+function splitter(el, onMove, onReset) {
+  el.addEventListener('pointerdown', e => {
+    e.preventDefault(); el.setPointerCapture(e.pointerId); el.classList.add('on'); document.body.classList.add('resizing');
+    const mv = ev => { onMove(ev); fitCanvas(); };
+    const up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.classList.remove('on'); document.body.classList.remove('resizing'); renderTL(); fitCanvas(); };
+    el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up);
+  });
+  el.addEventListener('dblclick', () => { onReset(); applySizes(); fitCanvas(); renderTL(); });
+}
+splitter($('#splitH'), e => { const h = clamp(innerHeight - e.clientY - 3, 90, innerHeight - 160); LS.set('gs.tlh', Math.round(h)); applySizes(); }, () => LS.del('gs.tlh'));
+splitter($('#splitV'), e => { const w = clamp(innerWidth - e.clientX - 3, 200, innerWidth - 300); LS.set('gs.pw', Math.round(w)); applySizes(); }, () => LS.del('gs.pw'));
+applySizes();
+// glisser-déposer
+let dragId = null, dragU = null;
+tli.addEventListener('dragstart', e => {
+  if (rz || marq || tool === 'cut') { e.preventDefault(); return; } const b = e.target.closest('.blk'); if (!b) return;
+  dragId = b.dataset.i; const f = findItem(dragId);
+  if (S.sel.includes(dragId) && S.sel.length > 1) { // sélection sur plusieurs pistes / non contiguë : déplacement en bloc
+    const spans = selSpans(S.sel.map(findItem).filter(Boolean));
+    const one = spans.length === 1 && spans[0].unit.length === S.sel.length;
+    if (!one) {
+      dragU = { multi: spans, x0: e.clientX };
+      e.dataTransfer.setData('text/x-gs', dragId); e.dataTransfer.effectAllowed = 'copyMove'; return;
+    }
+  }
+  // groupe = sélection contiguë sur la même piste contenant le bloc saisi, sinon le bloc seul
+  let unit = f.it.type === 'trans' ? [f.it] : selSpans([f])[0].unit;
+  if (S.sel.includes(dragId) && S.sel.length > 1) {
+    const fs = S.sel.map(findItem).filter(Boolean), idx = fs.filter(x => x.t === f.t).map(x => x.i).sort((a, b) => a - b);
+    if (idx.length === S.sel.length && idx[idx.length - 1] - idx[0] === idx.length - 1) unit = selSpans(fs)[0].unit;
+  }
+  const grab = startFrameOf(f.t, f.it) - startFrameOf(f.t, unit[0]) + (e.clientX - b.getBoundingClientRect().left) / S.zoom;
+  dragU = { t: f.t, unit, grab, U: unit.reduce((a, x) => a + x.frames, 0) };
+  e.dataTransfer.setData('text/x-gs', dragId); e.dataTransfer.effectAllowed = 'copyMove';
+});
+tli.addEventListener('dragend', () => { dragId = null; dragU = null; clearIns(); });
+function clearIns() { document.querySelectorAll('.ins').forEach(n => n.remove()); }
+// fantôme de déplacement : on redessine les limites entre éléments (et les transitions) à l'intérieur
+function ghostCuts(g, unit) {
+  let acc = 0;
+  unit.forEach((it, k) => {
+    if (it.type === 'trans') { const d = document.createElement('div'); d.className = 'gtr'; d.style.left = (acc * S.zoom - 2) + 'px'; d.style.width = it.frames * S.zoom + 'px'; g.appendChild(d); }
+    if (k) { const d = document.createElement('div'); d.className = 'gcut'; d.style.left = (acc * S.zoom - 2) + 'px'; g.appendChild(d); }
+    acc += it.frames;
+  });
+}
+const dropFrame = (e, lane) => Math.max(0, Math.round(laneX(e, lane) / S.zoom - (dragU ? dragU.grab : 0)));
+tli.addEventListener('dragover', e => {
+  const lane = e.target.closest('.lane[data-lane]'); if (!lane) return;
+  e.preventDefault(); e.stopPropagation(); clearIns();
+  const t = trackOf(lane.dataset.lane), m = document.createElement('div'); m.className = 'ins';
+  if (folderDrag && !dragU) { // vignettes venant de l'onglet Dossier
+    fileGhost(e, lane, t, m, folderDrag.names.length);
+  } else if (dragU && dragU.multi) { // groupe multi-pistes : même décalage pour tous
+    const d = multiDelta(e), cp = e.ctrlKey || e.altKey; e.dataTransfer.dropEffect = cp ? 'copy' : 'move';
+    dragU.multi.forEach((sp, k) => {
+      const ln = tli.querySelector(`.lane[data-lane="${sp.t.id}"]`); if (!ln) return;
+      const g = document.createElement('div'); g.className = 'ins ghost'; g.style.left = (sp.st + d) * S.zoom + 'px'; g.style.width = sp.len * S.zoom + 'px';
+      if (k === 0) g.textContent = `${cp ? '⧉ copie · ' : ''}${d >= 0 ? '+' : ''}${d} f · F${sp.st + d + 1}`;
+      ghostCuts(g, sp.unit);
+      ln.appendChild(g);
+    });
+    return;
+  } else if (dragU) { // aperçu de la position exacte
+    const F = dropFrame(e, lane); m.classList.add('ghost'); m.style.left = F * S.zoom + 'px'; m.style.width = dragU.U * S.zoom + 'px';
+    const cp = e.ctrlKey || e.altKey; e.dataTransfer.dropEffect = cp ? 'copy' : 'move';
+    m.textContent = `${cp ? '⧉ copie · ' : ''}frame ${F + 1} · ${(F / S.fps).toFixed(2)} s`; ghostCuts(m, dragU.unit);
+  } else if ([...e.dataTransfer.types].includes('Files')) fileGhost(e, lane, t, m, 1); // fichiers de l'Explorateur
+  else { const idx = laneIndex(t, laneX(e, lane)); m.style.left = (t.items.slice(0, idx).reduce((a, b) => a + b.frames, 0) * S.zoom - 1) + 'px'; }
+  lane.appendChild(m);
+});
+tli.addEventListener('drop', async e => {
+  const lane = e.target.closest('.lane[data-lane]'); if (!lane) return;
+  e.preventDefault(); e.stopPropagation(); clearIns();
+  const t = trackOf(lane.dataset.lane);
+  S.active = t.id;
+  if (folderDrag && !dragU) { const names = folderDrag.names, md = dropMode(e, lane, t); folderDrag = null; await dropFiles(names.map(n => folder.files.get(n)).filter(Boolean), md); return; }
+  if (e.dataTransfer.files.length) { await handleDrop(e.dataTransfer, t, laneIndex(t, laneX(e, lane)), dropMode(e, lane, t)); return; }
+  if (!dragU) return;
+  if (dragU.multi) {
+    const d = multiDelta(e), copy = e.ctrlKey || e.altKey, ids = [];
+    if (!d && !copy) { dragU = null; return; }
+    snap();
+    for (const sp of dragU.multi) {
+      const unit = copy ? sp.unit.map(x => ({ ...x, id: uid() })) : sp.unit;
+      if (!copy) liftOut(sp.t, unit);
+      placeAt(sp.t, unit, sp.st + d); normalize(sp.t); ids.push(...unit.map(x => x.id));
+    }
+    S.sel = copy ? ids : S.sel; dragU = null; renderAll(); return;
+  }
+  const F = dropFrame(e, lane), copy = e.ctrlKey || e.altKey;
+  let { unit } = dragU;
+  snap();
+  if (copy) unit = unit.map(x => ({ ...x, id: uid() })); // Ctrl (ou Alt) + glisser = dupliquer
+  else liftOut(dragU.t, unit);
+  placeAt(t, unit, F);
+  normalize(t); S.sel = unit.map(x => x.id); dragU = null; renderAll();
+});
+
+/* ===================== CISEAU (C) / SÉLECTION (D ou V) ===================== */
+let tool = 'sel';
+function setTool(v) {
+  tool = v; document.body.classList.toggle('cut', v === 'cut');
+  const b = $('#bCut'); if (b) b.classList.toggle('on', v === 'cut');
+  clearCutLine();
+}
+// élément coupé en deux à « at » frames de son début (mêmes réglages des deux côtés)
+function splitAt(t, it, at) {
+  if (!it || it.type === 'trans' || at <= 0 || at >= it.frames) return null;
+  const b = { ...it, id: uid(), frames: it.frames - at }; it.frames = at;
+  t.items.splice(t.items.indexOf(it) + 1, 0, b); return b;
+}
+function itemAtFrame(t, F) { // élément qui contient strictement la coupe F (pas sur un bord)
+  let acc = 0; for (const it of t.items) { if (F > acc && F < acc + it.frames) return { it, off: F - acc }; acc += it.frames; } return null;
+}
+const clearCutLine = () => document.querySelectorAll('.cutl').forEach(n => n.remove());
+function showCutLine(e) {
+  clearCutLine(); if (tool !== 'cut') return;
+  const lane = e.target.closest && e.target.closest('.lane[data-lane]'); if (!lane) return;
+  const F = Math.max(0, Math.round(laneX(e, lane) / S.zoom));
+  const lanes = e.shiftKey ? [...tli.querySelectorAll('.lane[data-lane]')] : [lane];
+  lanes.forEach((ln, k) => {
+    const t = trackOf(ln.dataset.lane), ok = itemAtFrame(t, F) && itemAtFrame(t, F).it.type !== 'trans';
+    const d = document.createElement('div'); d.className = 'cutl' + (ok ? '' : ' no'); d.style.left = F * S.zoom + 'px';
+    if (ln === lane) d.dataset.lb = `✂ F${F + 1}${e.shiftKey ? ' · toutes les pistes' : ''}`;
+    ln.appendChild(d);
+  });
+}
+tli.addEventListener('pointerdown', e => {
+  if (tool !== 'cut' || e.button !== 0) return;
+  const lane = e.target.closest('.lane[data-lane]'); if (!lane) return; // la règle reste utilisable (tête de lecture)
+  e.preventDefault(); e.stopPropagation();
+  const F = Math.max(0, Math.round(laneX(e, lane) / S.zoom));
+  const hits = (e.shiftKey ? S.tracks : [trackOf(lane.dataset.lane)]).map(t => [t, itemAtFrame(t, F)]).filter(x => x[1] && x[1].it.type !== 'trans');
+  if (!hits.length) return;
+  snap(); const ids = [];
+  for (const [t, h] of hits) { const b = splitAt(t, h.it, h.off); if (b) ids.push(h.it.id, b.id); }
+  S.sel = ids; renderAll(); showCutLine(e);
+}, true);
+tli.addEventListener('click', e => { if (tool === 'cut' && e.target.closest('.lane[data-lane]')) { e.stopPropagation(); e.preventDefault(); } }, true);
+tli.addEventListener('pointermove', e => { if (tool === 'cut') showCutLine(e); });
+tli.addEventListener('pointerleave', clearCutLine);
+
+/* ===================== DÉPÔT DE FICHIERS SUR LA TIMELINE ===================== */
+// sur une image : la remplace (durée, place, cadrage gardés) · Ctrl : insère entre deux éléments (pousse la suite)
+// Ctrl+Maj : coupe l'élément sous la souris et insère au milieu · ailleurs : pose à la frame visée
+function dropMode(e, lane, t) {
+  const x = laneX(e, lane), F = Math.max(0, Math.floor(x / S.zoom)), Fr = Math.max(0, Math.round(x / S.zoom)), ctrl = e.ctrlKey || e.metaKey;
+  let acc = 0, hit = null;
+  for (const it of t.items) { if (F >= acc && F < acc + it.frames) { hit = it; break; } acc += it.frames; }
+  if (ctrl && e.shiftKey && hit && hit.type !== 'trans') return { mode: 'split', t, hit, st: acc, at: Math.min(hit.frames, Math.max(0, Fr - acc)) };
+  if (ctrl) {
+    let idx = laneIndex(t, x);
+    while (t.items[idx] && t.items[idx].type === 'trans') idx = Math.min(t.items.length, idx + 2); // ne pas casser un fondu
+    if (t.items[idx - 1] && t.items[idx - 1].type === 'trans') idx = Math.min(t.items.length, idx + 1);
+    return { mode: 'insert', t, idx, at: t.items.slice(0, idx).reduce((a, b) => a + b.frames, 0) };
+  }
+  if (hit && hit.type === 'image') return { mode: 'replace', t, hit, st: acc };
+  return { mode: 'place', t, F: Math.max(0, Math.round(x / S.zoom)) };
+}
+function fileGhost(e, lane, t, m, n) {
+  const d = dropMode(e, lane, t), w = (n || 1) * S.defFrames * S.zoom, nm = d.hit && d.hit.type === 'image' ? (S.images[d.hit.img]?.name || '') : '';
+  e.dataTransfer.dropEffect = 'copy';
+  if (d.mode === 'replace') {
+    m.classList.add('ghost', 'rep'); m.style.left = d.st * S.zoom + 'px'; m.style.width = d.hit.frames * S.zoom + 'px';
+    m.textContent = `⇄ remplacer « ${nm} » (durée et place gardées) · Ctrl = insérer`;
+  } else if (d.mode === 'insert') {
+    m.classList.add('ghost', 'insm'); m.style.left = d.at * S.zoom + 'px'; m.style.width = w + 'px';
+    m.textContent = `⤵ insérer ici, la suite est poussée · F${d.at + 1}`;
+  } else if (d.mode === 'split') {
+    const c = d.st + d.at; m.classList.add('ghost', 'insm'); m.style.left = c * S.zoom + 'px'; m.style.width = w + 'px';
+    m.textContent = `✂ couper « ${nm || 'vide'} » à F${c + 1} et insérer au milieu`;
+  } else {
+    m.classList.add('ghost'); m.style.left = d.F * S.zoom + 'px'; m.style.width = w + 'px';
+    m.textContent = `${n > 1 ? n + ' images · ' : ''}frame ${d.F + 1} · ${(d.F / S.fps).toFixed(2)} s`;
+  }
+}
+async function dropFiles(files, m) {
+  const imgs = [...files].filter(isImg).sort(byName); if (!imgs.length) return;
+  const t = m.t;
+  if (m.mode === 'replace') {
+    const f = imgs[0]; let im;
+    try { im = await registerImage(uid(), f.name, await readURL(f)); } catch (e) { alert('Image illisible : ' + f.name); return; }
+    snap(); const old = S.images[m.hit.img]?.name; m.hit.img = im.id; if (!S.w) { S.w = im.w; S.h = im.h; }
+    cache.clear(); S.sel = [m.hit.id]; renderFolder(); renderAll();
+    toast(`⇄ « ${esc(old || '?')} » remplacée par « ${esc(f.name)} »${imgs.length > 1 ? ` (les ${imgs.length - 1} autres sont ignorées : Ctrl pour insérer)` : ''}`);
+    return;
+  }
+  if (m.mode === 'split') {
+    snap(); const i = t.items.indexOf(m.hit); let idx = m.at <= 0 ? i : i + 1;
+    splitAt(t, m.hit, m.at);
+    await addFiles(imgs, t, idx, null, true); return;
+  }
+  if (m.mode === 'insert') { await addFiles(imgs, t, m.idx); return; }
+  await addFiles(imgs, t, null, m.F);
+}
+
+/* ===================== ACTIONS ===================== */
+// insère une transition à l'index idx ; si un voisin est un vide, la durée est prise dans ce vide
+// (l'image ne bouge pas) en lui laissant au moins 1 frame
+// Comme dans les logiciels de montage : la transition se pose SUR LA COUPE et chevauche les deux voisins.
+// Ses frames sont prises aux voisins (moitié/moitié entre deux images, tout dans le vide à côté d'un vide) :
+// rien ne se décale. it.cut = position de la coupe d'origine à l'intérieur de la transition.
+const take = (x, n) => { if (!x || n <= 0) return 0; const k = Math.min(n, x.frames - 1); x.frames -= k; return k; };
+function insertTransAt(t, idx, kind) {
+  const N = Math.max(1, S.transDef || 12);
+  const prev = t.items[idx - 1], next = t.items[idx];
+  let a, b; // frames prises avant / après la coupe
+  if (prev && prev.type === 'gap') { a = take(prev, N); b = take(next, N - a); }
+  else if (next && next.type === 'gap') { b = take(next, N); a = take(prev, N - b); }
+  else { a = take(prev, Math.floor(N / 2)); b = take(next, N - a); a += take(prev, N - a - b); }
+  const it = { id: uid(), type: 'trans', kind: kind || 'fade', dir: 'right', ease: 'linear', frames: N, cut: a };
+  t.items.splice(idx, 0, it); // s'il manquait de la place (images trop courtes), le reste décale la suite
+  return it;
+}
+const cutOf = tr => tr.cut == null ? Math.floor(tr.frames / 2) : Math.max(0, Math.min(tr.frames, tr.cut));
+// nouvelle durée d'une transition : elle reste centrée sur sa coupe, les voisins absorbent la différence
+function setTransFrames(t, tr, N) {
+  const i = t.items.indexOf(tr); N = Math.max(1, N); if (i < 0 || N === tr.frames) return;
+  const c = cutOf(tr), c2 = Math.round(c * N / tr.frames), prev = t.items[i - 1], next = t.items[i + 1];
+  let da = c2 - c, db = (N - c2) - (tr.frames - c); // >0 = la transition empiète davantage
+  if (prev) da = da > 0 ? take(prev, da) : (prev.frames -= da, da); else da = 0;
+  if (next) db = db > 0 ? take(next, db) : (next.frames -= db, db); else db = 0;
+  tr.frames = Math.max(1, tr.frames + da + db); tr.cut = Math.max(0, c + da);
+}
+// poignées d'une transition : le bord opposé reste en place, le voisin côté poignée absorbe
+function resizeTrans(t, i, side, d) {
+  const tr = t.items[i], c = cutOf(tr), prev = t.items[i - 1], next = t.items[i + 1];
+  if (side === 'r') {
+    let g = Math.max(d, 1 - tr.frames); if (next && g > 0) g = take(next, g); else if (next) next.frames -= g;
+    tr.frames += g; tr.cut = Math.min(c, tr.frames);
+  } else {
+    let g = Math.max(-d, 1 - tr.frames); if (prev && g > 0) g = take(prev, g); else if (prev) prev.frames -= g;
+    tr.frames += g; tr.cut = Math.max(0, c + g);
+  }
+}
+function insertTrans(t, idx, kind) {
+  snap(); const it = insertTransAt(t, idx, kind); normalize(t);
+  S.sel = [it.id]; renderAll();
+}
+// paires de voisins sélectionnés (même piste, côte à côte, sans transition entre eux, pas vide+vide)
+function selPairs() {
+  const ids = new Set(S.sel), out = [];
+  for (const t of S.tracks) for (let i = 0; i < t.items.length - 1; i++) {
+    const a = t.items[i], b = t.items[i + 1];
+    if (ids.has(a.id) && ids.has(b.id) && a.type !== 'trans' && b.type !== 'trans' && !(a.type === 'gap' && b.type === 'gap')) out.push({ t, b });
+  }
+  return out;
+}
+function transFromSelection() {
+  const pairs = selPairs();
+  if (!pairs.length) { alert('Sélectionnez des éléments voisins (côte à côte sur une même piste), vides compris.'); return; }
+  snap(); const made = [];
+  for (const { t, b } of pairs) made.push(insertTransAt(t, t.items.indexOf(b)).id);
+  S.tracks.forEach(normalize);
+  S.sel = made; renderAll();
+  if (made.length > 1) toast(`⇄ ${made.length} transitions créées — clic droit dessus pour choisir le type (toutes d'un coup)`);
+}
+// par piste : du premier au dernier élément sélectionné, + les transitions collées aux bords (elles voyagent avec)
+function selSpans(fs) {
+  const byT = new Map(); fs.forEach(f => { if (!byT.has(f.t)) byT.set(f.t, []); byT.get(f.t).push(f.i); });
+  return [...byT].map(([t, is]) => {
+    let a = Math.min(...is), b = Math.max(...is); const ca = a, cb = b;
+    while (a > 0 && t.items[a - 1].type === 'trans') a--;
+    while (b < t.items.length - 1 && t.items[b + 1].type === 'trans') b++;
+    const unit = t.items.slice(a, b + 1), st = startFrameOf(t, unit[0]);
+    const coreSt = startFrameOf(t, t.items[ca]), coreLen = t.items.slice(ca, cb + 1).reduce((x, y) => x + y.frames, 0);
+    return { t, unit, st, len: unit.reduce((x, y) => x + y.frames, 0), coreSt, coreLen };
+  });
+}
+function multiDelta(e) { let d = Math.round((e.clientX - dragU.x0) / S.zoom); const m = Math.min(...dragU.multi.map(x => x.st)); return Math.max(d, -m); }
+function delSel() {
+  if (!S.sel.length) return; snap();
+  for (const id of S.sel) { const f = findItem(id); if (f) { f.t.items.splice(f.i, 1); normalize(f.t); } }
+  S.sel = []; S.cur = clamp(S.cur, 0, total() - 1); renderAll();
+}
+function dupSel() {
+  const fs = S.sel.map(findItem).filter(Boolean); if (!fs.length) return; snap();
+  const sameT = fs.every(f => f.t === fs[0].t), idx = fs.map(f => f.i).sort((a, b) => a - b);
+  const newSel = [];
+  if (sameT && idx[idx.length - 1] - idx[0] === idx.length - 1) { // groupe contigu : copie insérée juste après
+    const t = fs[0].t, clones = idx.map(i => ({ ...t.items[i], id: uid() }));
+    t.items.splice(idx[idx.length - 1] + 1, 0, ...clones); normalize(t); newSel.push(...clones.map(c => c.id));
+  } else for (const f of fs.sort((a, b) => b.i - a.i)) { const c = { ...f.it, id: uid() }; f.t.items.splice(f.i + 1, 0, c); normalize(f.t); newSel.push(c.id); }
+  S.sel = newSel; renderAll();
+}
+function moveSel(d) {
+  const f = S.sel.length === 1 && findItem(S.sel[0]); if (!f) return; const j = f.i + d;
+  if (j < 0 || j >= f.t.items.length) return; snap();
+  f.t.items.splice(f.i, 1); f.t.items.splice(j, 0, f.it); normalize(f.t); renderAll();
+}
+function addGap(nf) {
+  const f = S.sel.length === 1 && findItem(S.sel[0]); const t = f ? f.t : activeTrack();
+  snap(); const it = { id: uid(), type: 'gap', frames: nf || S.defFrames };
+  let at = f ? f.i + (f.it.type === 'trans' ? 2 : 1) : t.items.length; at = Math.min(at, t.items.length);
+  // si l'élément est relié au suivant par une transition, le vide va après le groupe relié (sinon le fondu se décroche)
+  while (f && t.items[at] && t.items[at].type === 'trans') at = Math.min(t.items.length, at + 2);
+  t.items.splice(at, 0, it); const nb = t.items[at + 1];
+  normalize(t); S.sel = [t.items.includes(it) ? it.id : (nb && nb.type === 'gap' && t.items.includes(nb) ? nb.id : t.items[at - 1]?.id)].filter(Boolean); renderAll();
+}
+function readURL(file) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); }); }
+function loadImg(src) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('image illisible')); i.src = src; }); }
+function makeThumb(el) { const s = Math.min(1, 112 / el.naturalHeight, 200 / el.naturalWidth); const c = mk(Math.round(el.naturalWidth * s), Math.round(el.naturalHeight * s)); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(el, 0, 0, c.width, c.height); return c.toDataURL('image/png'); }
+async function registerImage(id, name, src) {
+  const el = await loadImg(src);
+  S.images[id] = { id, name, src, el, w: el.naturalWidth, h: el.naturalHeight, thumb: makeThumb(el) };
+  return S.images[id];
+}
+const IMG_RE = /\.(png|apng|jpe?g|gif|webp|avif|bmp|svg)$/i;
+const isImg = f => (f.type && f.type.startsWith('image/')) || IMG_RE.test(f.name);
+const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true });
+async function addFiles(files, t, idx, atFrame, noSnap) {
+  files = [...files];
+  const pj = files.find(f => /\.json$/i.test(f.name)); if (pj) { await loadProject(pj); return; }
+  const imgs = files.filter(isImg).sort(byName);
+  if (!imgs.length) return;
+  t = t || activeTrack(); if (idx == null) idx = t.items.length;
+  if (!noSnap) snap(); let last = null; const placed = [];
+  for (const f of imgs) {
+    try {
+      const id = uid(); const im = await registerImage(id, f.name, await readURL(f));
+      if (!im.w) { delete S.images[id]; continue; }
+      if (!S.w) { S.w = im.w; S.h = im.h; } // la 1re image fixe la taille
+      last = { id: uid(), type: 'image', img: id, frames: S.defFrames, fit: 'orig', dx: 0, dy: 0, scale: 100 };
+      if (atFrame != null) placed.push(last); else t.items.splice(idx++, 0, last);
+    } catch (err) { console.warn(f.name, err); }
+  }
+  if (placed.length) placeAt(t, placed, atFrame);
+  normalize(t); if (last) S.sel = placed.length ? placed.map(x => x.id) : [last.id];
+  renderFolder();
+  renderAll();
+}
+
+/* ===================== CLIC DROIT ===================== */
+const ctxEl = $('#ctx');
+function hideCtx() { ctxEl.classList.add('hidden'); }
+tli.addEventListener('contextmenu', e => {
+  const row = e.target.closest('.row[data-t]'); if (!row || e.target.closest('.hd')) return;
+  e.preventDefault();
+  const t = trackOf(row.dataset.t); S.active = t.id;
+  const blk = e.target.closest('.blk');
+  if (blk && !S.sel.includes(blk.dataset.i)) { S.sel = [blk.dataset.i]; S.anchor = blk.dataset.i; }
+  if (!blk) S.sel = [];
+  renderTL(); renderProps();
+  const sel = S.sel.map(findItem).filter(Boolean), n = sel.length;
+  const gaps = sel.filter(f => f.it.type === 'gap').length, trackGaps = t.items.filter(x => x.type === 'gap').length;
+  const M = [];
+  if (n) M.push([`⏱ Durée${n > 1 ? ` (${n} éléments)` : ''}…`, openDur]);
+  const np = selPairs().length;
+  if (np) M.push([np === 1 ? '⇄ Créer la transition' : `⇄ Créer les ${np} transitions (entre voisins sélectionnés)`, transFromSelection]);
+  const trs = sel.filter(f => f.it.type === 'trans');
+  if (trs.length && trs.length === n) { // une ou plusieurs transitions : choix du type et du sens
+    const setT = (k, v) => () => { snap(); trs.forEach(f => f.it[k] = v); renderAll(); };
+    const cur = trs[0].it;
+    M.push(['hr'], ['<small class="muted">TYPE DE TRANSITION</small>', () => { }, true]);
+    for (const [k, d] of Object.entries(TR)) M.push([`${ICON[k]}&nbsp; ${d.label}${cur.kind === k ? ' ✓' : ''}`, setT('kind', k)]);
+    if (TR[cur.kind].dirs) {
+      M.push(['hr'], ['<small class="muted">SENS</small>', () => { }, true]);
+      for (const [k, l] of Object.entries(DIRS)) M.push([`${l}${cur.dir === k ? ' ✓' : ''}`, setT('dir', k)]);
+    }
+  }
+  if (gaps) M.push([`⌫ Supprimer l'espace${gaps > 1 ? 's sélectionnés' : ''} (resserrer)`, () => removeGaps(sel.filter(f => f.it.type === 'gap').map(f => f.it.id))]);
+  M.push([`⌫ Supprimer tous les espaces de « ${esc(t.name)} »`, () => removeGaps(t.items.filter(x => x.type === 'gap').map(x => x.id)), !trackGaps]);
+  M.push(['hr']);
+  const nonT = sel.filter(f => f.it.type === 'image'), nTracks = new Set(nonT.map(f => f.t)).size;
+  if (nTracks >= 2) M.push(['⇤ Aligner les débuts  (L)', () => alignSel('start')], ['⇥ Aligner les fins  (R)', () => alignSel('end')]);
+  if (nonT.length) M.push([`⇤ Aligner le début sur la tête de lecture (frame ${S.cur + 1})`, () => alignSel('head')], [`⇥ Aligner la fin sur la tête de lecture (frame ${S.cur + 1})`, () => alignSel('headEnd')]);
+  M.push(['hr']);
+  M.push(['Tout sélectionner sur la piste  (Ctrl+A)', () => selectAllTrack(t)]);
+  M.push([`↦ Faire démarrer « ${esc(t.name)} » à la frame…`, () => setTrackStart(t), !t.items.length]);
+  if (n === 1) M.push(['＋ Ajouter une frame vide après  (étirez-la pour pousser la suite)', () => addGap(1)]);
+  if (n) M.push([`⧉ Dupliquer${n > 1 ? ` (${n} éléments)` : ''}  (Ctrl+D · ou Ctrl+glisser)`, dupSel]);
+  const nImg = sel.filter(f => f.it.type === 'image').length;
+  if (nImg) M.push([`⟳ Recharger depuis le fichier${nImg > 1 ? ` (${nImg})` : ''}`, () => reloadImages(true)]);
+  M.push(['⟳ Recharger toutes les images du projet', () => reloadImages(false)]);
+  const withPrev = [...new Set(sel.filter(f => f.it.type === 'image').map(f => f.it.img))].filter(id => S.images[id]?.prev);
+  if (withPrev.length) M.push(['↶ Revenir à la version précédente (A ⇄ B)', () => swapVersion(withPrev)]);
+  if (n) M.push(['Supprimer  (Suppr)', delSel]);
+  openMenu(M, e.clientX, e.clientY);
+});
+document.addEventListener('pointerdown', e => { if (!e.target.closest('#ctx')) hideCtx(); });
+function openMenu(M, x, y) {
+  ctxEl.innerHTML = M.map((m, i) => m[0] === 'hr' ? '<hr>' : m[0] === 'html' ? m[1] : `<div data-m="${i}" class="${m[2] ? 'dis' : ''}">${m[0]}</div>`).join('');
+  ctxEl.onclick = ev => { const d = ev.target.closest('[data-m]'); if (!d) return; hideCtx(); M[d.dataset.m][1](); };
+  ctxEl.classList.remove('hidden');
+  const r = ctxEl.getBoundingClientRect();
+  ctxEl.style.left = Math.max(4, Math.min(x, innerWidth - r.width - 4)) + 'px';
+  ctxEl.style.top = Math.max(4, Math.min(y, innerHeight - r.height - 4)) + 'px';
+}
+function trackMenu(t, el) {
+  const r = el.getBoundingClientRect(), op = Math.round(t.opacity * 100), th = t.h || 66;
+  const setEnd = v => () => { snap(); t.end = v; renderAll(); };
+  const setH = v => () => { snap(); t.h = v; renderTL(); syncHeader(); };
+  const M = [
+    ['<small class="muted">APRÈS LA FIN DE LA PISTE</small>', () => { }, true],
+    [`${t.end === 'hide' ? '✓' : '&nbsp;&nbsp;'} Disparaît (on voit ce qui est dessous)`, setEnd('hide')],
+    [`${t.end === 'hold' ? '✓' : '&nbsp;&nbsp;'} Fige la dernière image`, setEnd('hold')],
+    [`${t.end === 'loop' ? '✓' : '&nbsp;&nbsp;'} Boucle`, setEnd('loop')],
+    ['hr'],
+    ['html', `<label class="ctxrow">Opacité <input type="range" min="0" max="100" value="${op}" data-op="${t.id}"> <span>${op}%</span></label>`],
+    ['hr'],
+    ['<small class="muted">HAUTEUR DE LA PISTE</small>', () => { }, true],
+    ...[[26, 'Mini'], [44, 'Petite'], [66, 'Normale'], [110, 'Grande']].map(([v, l]) => [`${th === v ? '✓' : '&nbsp;&nbsp;'} ${l}`, setH(v)]),
+    ['hr'],
+    ['<span style="color:#ffb0b0">✕ Supprimer la piste</span>', () => trackAction(t, 'del')],
+  ];
+  openMenu(M, r.left, r.bottom + 2);
+}
+let opSnapped = false;
+ctxEl.addEventListener('input', e => {
+  const id = e.target.dataset.op; if (!id) return; const t = trackOf(id);
+  if (!opSnapped) { snap(); opSnapped = true; }
+  t.opacity = e.target.value / 100; e.target.nextElementSibling.textContent = e.target.value + '%'; drawPreview();
+});
+ctxEl.addEventListener('change', e => { if (e.target.dataset.op) { opSnapped = false; renderTL(); updTitle(); } });
+function alignSel(mode) {
+  const fs = S.sel.map(findItem).filter(f => f && f.it.type === 'image'); if (!fs.length) return;
+  const spans = selSpans(fs); // alignement sur les images ; leurs transitions collées suivent
+  const target = mode === 'start' ? Math.min(...spans.map(x => x.coreSt)) : mode === 'end' ? Math.max(...spans.map(x => x.coreSt + x.coreLen)) : mode === 'head' ? S.cur : S.cur + 1;
+  snap();
+  for (const sp of spans) {
+    const core = Math.max(0, (mode === 'end' || mode === 'headEnd') ? target - sp.coreLen : target);
+    const F = Math.max(0, core - (sp.coreSt - sp.st));
+    if (F === sp.st) continue;
+    liftOut(sp.t, sp.unit); placeAt(sp.t, sp.unit, F); normalize(sp.t);
+  }
+  renderAll();
+}
+function removeGaps(ids) {
+  if (!ids.length) return; snap();
+  for (const id of ids) { const f = findItem(id); if (f) { f.t.items.splice(f.i, 1); normalize(f.t); } }
+  S.sel = S.sel.filter(id => findItem(id)); renderAll();
+}
+function setTrackStart(t) {
+  const cur = t.items[0] && t.items[0].type === 'gap' ? t.items[0].frames : 0;
+  const v = prompt(`Frame de départ de « ${t.name} » (1 = tout début ; à ${fpsTxt()} fps, la frame ${Math.round(S.fps) + 1} = 1 s) :`, cur + 1);
+  if (v == null) return; const F = Math.max(0, Math.round(+v) - 1); if (isNaN(F)) return;
+  snap();
+  if (cur) t.items.shift();
+  if (F) t.items.unshift({ id: uid(), type: 'gap', frames: F });
+  normalize(t); renderAll();
+}
+function selectAllTrack(t) { S.sel = t.items.map(x => x.id); S.anchor = S.sel[0]; renderTL(); renderProps(); }
+// dialogue de durée
+function durTargets() { const inclT = $('#dTrans').checked; return S.sel.map(findItem).filter(f => f && (f.it.type !== 'trans' || inclT)); }
+function durFrames() { const v = parseFloat($('#dVal').value) || 0, u = $('#dUnit').value; return Math.max(1, Math.round(u === 'f' ? v : u === 's' ? v * S.fps : v / 1000 * S.fps)); }
+function updDur() {
+  const f = durFrames(), n = durTargets().length;
+  $('#dInfo').innerHTML = `= <b>${f} frame${f > 1 ? 's' : ''}</b> = ${(f / S.fps).toFixed(3)} s (${f} × ${(1 / S.fps).toFixed(3)} s) par élément · ${n} élément${n > 1 ? 's' : ''} modifié${n > 1 ? 's' : ''} · total ${(f * n / S.fps).toFixed(2)} s`;
+}
+function openDur() {
+  const sel = S.sel.map(findItem).filter(Boolean); if (!sel.length) return;
+  const hasNonT = sel.some(f => f.it.type !== 'trans');
+  $('#dTrans').checked = !hasNonT;
+  $('#dCount').textContent = `${sel.length} élément${sel.length > 1 ? 's' : ''} sélectionné${sel.length > 1 ? 's' : ''} · ${fpsTxt()} fps (1 frame = ${(1 / S.fps).toFixed(3)} s)`;
+  $('#dVal').value = sel[0].it.frames; $('#dUnit').value = 'f';
+  $('#dPresets').innerHTML = [1, 2, 3, 4, 6, 8, 12, Math.round(S.fps), Math.round(S.fps * 2)].filter((v, i, a) => a.indexOf(v) === i).map(v => `<button data-pf="${v}">${v}f = ${(v / S.fps).toFixed(2)}s</button>`).join('');
+  updDur(); $('#durModal').classList.remove('hidden'); $('#dVal').select();
+}
+$('#dPresets').onclick = e => { const v = e.target.dataset.pf; if (v) { $('#dVal').value = v; $('#dUnit').value = 'f'; updDur(); } };
+['#dVal', '#dUnit', '#dTrans'].forEach(s => $(s).addEventListener('input', updDur));
+$('#dCancel').onclick = () => $('#durModal').classList.add('hidden');
+$('#dOk').onclick = () => { const f = durFrames(), tg = durTargets(); if (tg.length) { snap(); tg.forEach(x => x.it.type === 'trans' ? setTransFrames(x.t, x.it, f) : x.it.frames = f); } $('#durModal').classList.add('hidden'); renderAll(); };
+$('#dVal').addEventListener('keydown', e => { if (e.key === 'Enter') $('#dOk').click(); if (e.key === 'Escape') $('#dCancel').click(); });
+
+
+/* ===================== RECHARGER LES IMAGES MODIFIÉES ===================== */
+// Les images du projet sont des copies. On relit les fichiers du dossier source (retrouvés par leur nom)
+// pour repérer les nouvelles versions ; remplacer garde durée, position, transitions.
+// im.prev = version précédente (A/B) tant que la page est ouverte ; im.fsig = date+taille du fichier déjà vu.
+let pendingUpd = new Map(); // id image -> { data, sig }
+const fsig = f => f.lastModified + ':' + f.size;
+const folderSrc = () => folder ? (folder.handle || { entry: folder.entry, name: folder.name }) : null;
+async function sourceFor(interactive) {
+  let src = folderSrc();
+  if (!src && lastFolder) { try { if ((await lastFolder[interactive ? 'requestPermission' : 'queryPermission']({ mode: 'read' })) === 'granted') src = lastFolder; } catch (e) { } }
+  if (!src && interactive) {
+    if (!window.showDirectoryPicker) { alert('Ouvrez d\'abord le dossier source dans l\'onglet « 📁 Dossier » (glissez-le depuis l\'Explorateur).'); return null; }
+    alert('Choisissez le dossier qui contient les images modifiées.');
+    try { src = await showDirectoryPicker({ id: 'gs-folder', mode: 'read' }); } catch (e) { return null; }
+  }
+  return src;
+}
+const usedImageIds = onlySel => [...new Set((onlySel ? S.sel.map(findItem).filter(Boolean).map(f => f.it) : S.tracks.flatMap(t => t.items)).filter(x => x.type === 'image').map(x => x.img))].filter(id => S.images[id]);
+// compare les fichiers aux images du projet ; force = relit le contenu même si date/taille n'ont pas bougé
+async function scanChanges(files, ids, force) {
+  const changes = new Map(), missing = []; let same = 0;
+  for (const id of ids) {
+    const im = S.images[id], f = files.get(im.name);
+    if (!f) { missing.push(im.name); continue; }
+    const sg = fsig(f);
+    if (!force && im.fsig === sg) { same++; continue; }
+    const data = await readURL(f);
+    if (data === im.src) { im.fsig = sg; same++; continue; }
+    changes.set(id, { data, sig: sg });
+  }
+  return { changes, same, missing };
+}
+async function applyUpdates(changes) {
+  let n = 0;
+  for (const [id, { data, sig }] of changes) {
+    const old = S.images[id]; if (!old) continue;
+    try { await registerImage(id, old.name, data); S.images[id].prev = old.src; S.images[id].fsig = sig; n++; } catch (e) { }
+    pendingUpd.delete(id);
+  }
+  if (n) { cache.clear(); proj.saved = '#modifié'; }
+  updReloadBtn(); renderAll(); renderFolder(); updTitle();
+  return n;
+}
+function updReloadBtn() {
+  const b = $('#bReload'); if (!b) return; const n = pendingUpd.size;
+  b.classList.toggle('warn', !!n);
+  b.textContent = n ? `⟳ ${n} nouvelle${n > 1 ? 's' : ''} version${n > 1 ? 's' : ''} — recharger` : '⟳ Recharger les images';
+}
+// bouton « Recharger » (barre d'outils, clic droit) : remplace directement
+async function reloadImages(onlySel) {
+  const ids = usedImageIds(onlySel);
+  if (!ids.length) { toast(onlySel ? 'Sélectionnez des images à recharger' : 'Aucune image dans le projet'); return; }
+  const src = await sourceFor(true); if (!src) return;
+  let files; try { files = new Map((await readFolder(src)).map(f => [f.name, f])); } catch (e) { alert('Lecture du dossier impossible : ' + e.message); return; }
+  const { changes, same, missing } = await scanChanges(files, ids, true);
+  const upd = await applyUpdates(changes);
+  toast(`⟳ ${upd} image${upd > 1 ? 's' : ''} mise${upd > 1 ? 's' : ''} à jour${same ? ` · ${same} inchangée${same > 1 ? 's' : ''}` : ''}${missing.length ? ` · introuvable${missing.length > 1 ? 's' : ''} dans « ${esc(src.name || 'dossier')} » : ${missing.map(esc).join(', ')}` : ''}`);
+}
+// détection sans rien remplacer : après « ⟳ » du dossier, et quand on revient dans la fenêtre
+let scanning = false;
+async function detectChanges(files) {
+  if (scanning || !S.tracks.some(t => t.items.length)) return; scanning = true;
+  try {
+    if (!files) { const src = await sourceFor(false); if (!src) return; files = new Map((await readFolder(src)).map(f => [f.name, f])); }
+    const { changes } = await scanChanges(files, usedImageIds(false), false);
+    for (const [id, c] of changes) pendingUpd.set(id, c);
+    updReloadBtn(); renderFolder();
+  } catch (e) { } finally { scanning = false; }
+}
+window.addEventListener('focus', () => { if (folder) setTimeout(() => detectChanges(), 300); });
+function ignoreUpdates() { for (const [id, c] of pendingUpd) if (S.images[id]) S.images[id].fsig = c.sig; pendingUpd.clear(); updReloadBtn(); renderFolder(); }
+// version A / B : revient à la version précédente (et inversement)
+function swapVersion(ids) {
+  let n = 0; for (const id of ids) { const im = S.images[id]; if (!im || !im.prev) continue; const cur = im.src, prev = im.prev; registerImage(id, im.name, prev).then(x => { x.prev = cur; x.fsig = im.fsig; cache.clear(); renderAll(); }); n++; }
+  if (n) { proj.saved = '#modifié'; updTitle(); toast(`↶ ${n} image${n > 1 ? 's' : ''} : autre version`); }
+}
+
+/* ===================== DOSSIER D'IMAGES ===================== */
+let folder = null, folderSel = new Set(), folderAnchor = null, folderDrag = null, folderAsked = false;
+function showTab(name) {
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
+  ['props', 'folder', 'help'].forEach(p => $('#' + p).classList.toggle('hidden', name !== p));
+}
+document.querySelector('.tabs').onclick = e => { const t = e.target.dataset.tab; if (t) showTab(t); };
+// mémorisation du dernier dossier (IndexedDB)
+function idb(mode, fn) {
+  return new Promise((res, rej) => {
+    let r; try { r = indexedDB.open('gif-studio', 1); } catch (e) { rej(e); return; }
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onsuccess = () => { try { const tx = r.result.transaction('kv', mode), q = fn(tx.objectStore('kv')); tx.oncomplete = () => res(q && q.result); tx.onerror = () => rej(tx.error); } catch (e) { rej(e); } };
+    r.onerror = () => rej(r.error);
+  });
+}
+let lastFolder = null, lastProject = null;
+idb('readonly', st => st.get('lastProject')).then(h => { lastProject = h || null; renderProps(); }).catch(() => { });
+function rememberProject(h) { if (!h) return; lastProject = h; idb('readwrite', st => st.put(h, 'lastProject')).catch(() => { }); }
+async function reopenLastProject() {
+  if (!lastProject) return;
+  if (isDirty() && !confirm('Le projet a des modifications non enregistrées. Ouvrir quand même ?')) return;
+  try { if ((await lastProject.requestPermission({ mode: 'readwrite' })) !== 'granted') return; await loadProject(await lastProject.getFile(), lastProject); }
+  catch (e) { alert('Impossible de rouvrir ce projet (déplacé ou supprimé ?) : ' + e.message); }
+}
+idb('readonly', st => st.get('lastFolder')).then(h => { lastFolder = h || null; renderFolder(); }).catch(() => { });
+// lit les fichiers images d'un dossier (handle du navigateur, ou entrée glissée)
+async function readFolder(src) {
+  const files = [];
+  if (src.kind === 'directory') { for await (const h of src.values()) if (h.kind === 'file' && IMG_RE.test(h.name)) files.push(await h.getFile()); }
+  else if (src.entry) {
+    const rd = src.entry.createReader(), all = [];
+    for (; ;) { const batch = await new Promise((r, j) => rd.readEntries(r, j)); if (!batch.length) break; all.push(...batch); }
+    for (const en of all) if (en.isFile && IMG_RE.test(en.name)) files.push(await new Promise((r, j) => en.file(r, j)));
+  }
+  return files.sort(byName);
+}
+async function loadFolder(src) {
+  const files = await readFolder(src);
+  if (folder) folder.urls.forEach(u => URL.revokeObjectURL(u));
+  folder = { name: src.name || src.entry?.name || 'Dossier', handle: src.kind === 'directory' ? src : null, entry: src.entry || null, files: new Map(files.map(f => [f.name, f])), urls: new Map(files.map(f => [f.name, URL.createObjectURL(f)])) };
+  folderSel = new Set(); folderAnchor = null; folderAsked = true; hideSuggest();
+  if (folder.handle) { lastFolder = folder.handle; idb('readwrite', st => st.put(folder.handle, 'lastFolder')).catch(() => { }); }
+  renderFolder(); showTab('folder');
+  toast(`📁 « ${esc(folder.name)} » : ${files.length} image${files.length > 1 ? 's' : ''} — glissez-les sur les pistes`);
+}
+async function pickFolder(startIn) {
+  if (!window.showDirectoryPicker) { alert('Votre navigateur ne permet pas d\'ouvrir un dossier : glissez le dossier depuis l\'Explorateur sur l\'onglet « Dossier ».'); return; }
+  const opts = { id: 'gs-folder', mode: 'read' };
+  if (startIn) opts.startIn = startIn; else if (folder && folder.handle) opts.startIn = folder.handle;
+  try { await loadFolder(await showDirectoryPicker(opts)); }
+  catch (e) {
+    if (e.name === 'AbortError') return;
+    if (opts.startIn) { try { delete opts.startIn; await loadFolder(await showDirectoryPicker(opts)); } catch (e2) { if (e2.name !== 'AbortError') alert('Ouverture du dossier impossible : ' + e2.message); } }
+    else alert('Ouverture du dossier impossible : ' + e.message);
+  }
+}
+async function reopenLast() {
+  if (!lastFolder) return;
+  try { if ((await lastFolder.requestPermission({ mode: 'read' })) === 'granted') await loadFolder(lastFolder); }
+  catch (e) { alert('Impossible de rouvrir ce dossier : ' + e.message); }
+}
+// proposition après le dépôt d'une image
+let sgHandle = null, sgT;
+function maybeSuggestFolder(fileHandle) {
+  if (folder || folderAsked || !window.showDirectoryPicker || !S.w) return;
+  folderAsked = true; sgHandle = fileHandle || null;
+  $('#suggest').classList.remove('hidden'); clearTimeout(sgT); sgT = setTimeout(hideSuggest, 20000);
+}
+function hideSuggest() { $('#suggest').classList.add('hidden'); }
+$('#sgYes').onclick = () => { hideSuggest(); pickFolder(sgHandle); };
+$('#sgNo').onclick = hideSuggest;
+// dépôt : récupère les "handles" PENDANT l'événement (sinon ils ne sont plus accessibles)
+function grabHandles(dt) {
+  const ps = [];
+  for (const it of dt.items || []) {
+    if (it.kind !== 'file') continue;
+    if (it.getAsFileSystemHandle) ps.push(it.getAsFileSystemHandle().catch(() => null));
+    else { const en = it.webkitGetAsEntry && it.webkitGetAsEntry(); if (en && en.isDirectory) ps.push(Promise.resolve({ entry: en, name: en.name })); }
+  }
+  return Promise.all(ps).then(a => a.filter(Boolean));
+}
+async function handleDrop(dt, t, idx, md) {
+  const hp = grabHandles(dt), files = [...dt.files];
+  const hs = await hp;
+  const dir = hs.find(h => h.kind === 'directory' || h.entry);
+  const imgs = files.filter(isImg);
+  const pj = files.find(f => /\.json$/i.test(f.name));
+  if (pj) { if (isDirty() && !confirm('Le projet a des modifications non enregistrées. Ouvrir quand même ?')) return; await loadProject(pj, hs.find(h => h.kind === 'file' && h.name === pj.name) || null); return; }
+  if (dir) await loadFolder(dir);
+  if (imgs.length) { if (md && !dir) await dropFiles(imgs, md); else await addFiles(files, t, idx); }
+  if (!dir && imgs.length) maybeSuggestFolder(hs.find(h => h.kind === 'file') || null);
+}
+// affichage de l'onglet
+function renderFolder() {
+  const P = $('#folder'); if (!P) return;
+  if (!folder) {
+    P.innerHTML = `<h3>Dossier d'images</h3>
+      <p class="muted">Affichez toutes les images d'un dossier, puis glissez-les sur les pistes.</p>
+      <div class="btns"><button class="primary" data-fa="open">📁 Ouvrir un dossier…</button>${lastFolder ? `<button data-fa="reopen" title="Rouvrir le dernier dossier utilisé">↺ ${esc(lastFolder.name)}</button>` : ''}</div>
+      <div class="fdrop" id="fdrop">ou glissez un dossier ici depuis l'Explorateur</div>`;
+    return;
+  }
+  const used = new Set(Object.values(S.images).map(i => i.name)), upd = new Set([...pendingUpd.keys()].map(id => S.images[id]?.name)), names = [...folder.files.keys()], n = folderSel.size, t = activeTrack();
+  P.innerHTML = `<div class="fhead"><b title="${esc(folder.name)}">📁 ${esc(folder.name)}</b><span class="muted">${names.length} img</span>
+      <button data-fa="refresh" title="Relire le dossier et chercher les nouvelles versions des images du projet">⟳</button><button data-fa="open" title="Changer de dossier">Changer…</button></div>
+    ${pendingUpd.size ? `<div class="fupd">⚠ <b>${pendingUpd.size} image${pendingUpd.size > 1 ? 's' : ''} du projet ${pendingUpd.size > 1 ? 'ont' : 'a'} une nouvelle version</b> : ${[...pendingUpd.keys()].map(id => esc(S.images[id]?.name || '?')).join(', ')}<div class="btns"><button class="primary" data-fa="apply">Remplacer</button><button data-fa="ignore">Ignorer</button></div></div>` : ''}
+    <div class="fbar"><button data-fa="reload" title="Relit les fichiers des images du projet et remplace celles qui ont changé (durées, positions, transitions gardées)">⟳ Recharger les images du projet</button></div>
+    <div class="fbar"><button class="primary" data-fa="add" ${n ? '' : 'disabled'}>+ Ajouter ${n ? n + ' ' : ''}à « ${esc(t.name)} »</button>
+      <button data-fa="all">Tout</button>${n ? '<button data-fa="none">Aucune</button>' : ''}
+      <label class="muted" title="Taille des vignettes" style="margin:0">🔍<input type="range" data-fa="size" min="50" max="200" value="${parseInt(getComputedStyle(P).getPropertyValue('--tile')) || 86}" style="width:60px"></label></div>
+    <div class="fgrid">${names.map((nm, i) => `<div class="tile${folderSel.has(nm) ? ' sel' : ''}${used.has(nm) ? ' used' : ''}${upd.has(nm) ? ' upd' : ''}" draggable="true" data-n="${esc(nm)}" data-k="${i}" title="${esc(nm)}${used.has(nm) ? ' (déjà dans le projet)' : ''} — double-clic : ajouter"><img src="${folder.urls.get(nm)}" loading="lazy" alt=""><span>${esc(nm)}</span></div>`).join('')}</div>
+    ${names.length ? '<p class="muted" style="margin-top:10px">Clic : sélectionner · Ctrl/Maj+clic : plusieurs · double-clic : ajouter · glisser sur une piste : poser à la frame voulue</p>' : '<p class="muted">Aucune image dans ce dossier.</p>'}`;
+}
+const fp = $('#folder');
+fp.addEventListener('click', async e => {
+  const a = e.target.closest('[data-fa]')?.dataset.fa;
+  if (a === 'open') return pickFolder();
+  if (a === 'reopen') return reopenLast();
+  if (a === 'refresh' && folder) { const sel = folderSel; await loadFolder(folderSrc()); folderSel = new Set([...sel].filter(n => folder.files.has(n))); renderFolder(); await detectChanges(folder.files); if (pendingUpd.size) toast(`⚠ ${pendingUpd.size} nouvelle${pendingUpd.size > 1 ? 's' : ''} version${pendingUpd.size > 1 ? 's' : ''} d'images du projet — « Remplacer » en haut de l'onglet Dossier`); return; }
+  if (a === 'reload') return reloadImages(false);
+  if (a === 'apply') { const n = await applyUpdates(new Map(pendingUpd)); toast(`⟳ ${n} image${n > 1 ? 's' : ''} remplacée${n > 1 ? 's' : ''} — clic droit sur une image : « Revenir à la version précédente »`); return; }
+  if (a === 'ignore') return ignoreUpdates();
+  if (a === 'add') { const fs = [...folderSel].map(n => folder.files.get(n)).filter(Boolean); if (fs.length) await addFiles(fs); return; }
+  if (a === 'all') { folderSel = new Set(folder.files.keys()); renderFolder(); return; }
+  if (a === 'none') { folderSel.clear(); renderFolder(); return; }
+  const tile = e.target.closest('.tile'); if (!tile) return;
+  const nm = tile.dataset.n, names = [...folder.files.keys()], k = +tile.dataset.k;
+  if (e.shiftKey && folderAnchor != null) { const [a0, a1] = [Math.min(folderAnchor, k), Math.max(folderAnchor, k)]; if (!e.ctrlKey) folderSel.clear(); names.slice(a0, a1 + 1).forEach(x => folderSel.add(x)); }
+  else if (e.ctrlKey || e.metaKey) { folderSel.has(nm) ? folderSel.delete(nm) : folderSel.add(nm); folderAnchor = k; }
+  else { folderSel = new Set([nm]); folderAnchor = k; }
+  renderFolder();
+});
+fp.addEventListener('dblclick', async e => { const tile = e.target.closest('.tile'); if (tile) await addFiles([folder.files.get(tile.dataset.n)]); });
+fp.addEventListener('input', e => { if (e.target.dataset.fa === 'size') fp.style.setProperty('--tile', e.target.value + 'px'); });
+fp.addEventListener('dragstart', e => {
+  const tile = e.target.closest('.tile'); if (!tile) return;
+  const nm = tile.dataset.n;
+  const names = folderSel.has(nm) ? [...folder.files.keys()].filter(x => folderSel.has(x)) : [nm];
+  folderDrag = { names }; e.dataTransfer.setData('text/x-gs-files', JSON.stringify(names)); e.dataTransfer.effectAllowed = 'all';
+});
+fp.addEventListener('dragend', () => { folderDrag = null; clearIns(); });
+fp.addEventListener('dragover', e => { if (folderDrag) return; e.preventDefault(); fp.classList.add('over'); });
+fp.addEventListener('dragleave', () => fp.classList.remove('over'));
+fp.addEventListener('drop', async e => {
+  if (folderDrag) return; e.preventDefault(); fp.classList.remove('over');
+  const hp = grabHandles(e.dataTransfer), files = [...e.dataTransfer.files], hs = await hp;
+  const dir = hs.find(h => h.kind === 'directory' || h.entry);
+  if (dir) await loadFolder(dir);
+  else if (files.some(isImg)) { await addFiles(files); }
+});
+
+/* ===================== PANNEAU PROPRIÉTÉS ===================== */
+function durHTML(it) { return `<label>Durée <input type="number" min="1" data-k="frames" value="${it.frames}"> frames = <input type="number" min="0.01" step="0.01" data-secs="1" value="${(it.frames / S.fps).toFixed(2)}"> s</label><div class="muted">à ${fpsTxt()} fps (1 frame = ${(1 / S.fps).toFixed(3)} s)</div>`; }
+function opts(map, v) { return Object.entries(map).map(([k, l]) => `<option value="${k}"${k === v ? ' selected' : ''}>${typeof l === 'string' ? l : l.label}</option>`).join(''); }
+function renderProps() {
+  const P = $('#props'); let h = '';
+  if (S.sel.length === 1 && findItem(S.sel[0])) {
+    const { t, i, it } = findItem(S.sel[0]);
+    if (it.type === 'image') {
+      const im = S.images[it.img];
+      h = `<h3>Image</h3><div class="thumbbig"><img src="${im.thumb}"></div><p class="muted">${esc(im.name)} — ${im.w}×${im.h} px</p>${durHTML(it)}
+      <button data-pa="all">Appliquer cette durée à toutes les images de la piste</button>
+      <label>Placement <select data-k="fit">${opts({ orig: 'Taille d\'origine (centrée)', contain: 'Ajuster (tout visible)', cover: 'Remplir (rogne)', stretch: 'Étirer' }, it.fit)}</select></label>
+      <label>Échelle <input type="number" min="1" data-k="scale" value="${it.scale}"> %</label>
+      <label>Décalage X <input type="number" data-k="dx" value="${it.dx}"> Y <input type="number" data-k="dy" value="${it.dy}"> px</label>`;
+    } else if (it.type === 'gap') {
+      h = `<h3>Vide (transparent)</h3>${durHTML(it)}<p class="muted">Utile pour décaler l'entrée d'une piste, ou faire apparaître/disparaître une image avec une transition.</p>`;
+    } else {
+      const p = t.items[i - 1], n = t.items[i + 1];
+      const nm = x => !x ? 'rien (transparent)' : x.type === 'gap' ? 'vide' : esc(S.images[x.img]?.name || '?');
+      h = `<h3>Transition</h3><p class="muted">A : ${nm(p)}<br>B : ${nm(n)}</p>
+      <label>Type <select data-k="kind">${opts(TR, it.kind)}</select></label>
+      ${TR[it.kind].dirs ? `<label>Sens <select data-k="dir">${opts(DIRS, it.dir)}</select></label>` : ''}
+      ${durHTML(it)}
+      <label>Courbe <select data-k="ease">${opts(EASE, it.ease)}</select></label>
+      <p class="muted">La transition ajoute ${it.frames} nouvelles frames entre A et B.</p>`;
+    }
+    h += `<div class="btns"><button data-pa="left">← Déplacer</button><button data-pa="right">Déplacer →</button><button data-pa="dup">Dupliquer</button><button data-pa="del" class="danger">Supprimer</button></div>`;
+  } else if (S.sel.length > 1) {
+    const n = S.sel.length;
+    h = `<h3>${n} éléments sélectionnés</h3><p class="muted">Clic droit ou bouton ci-dessous pour régler la durée de chacun.</p><div class="btns"><button class="primary" data-pa="dur">⏱ Durée…</button>${(() => { const np = selPairs().length; return np ? `<button data-pa="trans">⇄ ${np > 1 ? np + ' transitions' : 'Transition'}</button>` : ''; })()}<button data-pa="del" class="danger">Supprimer</button></div>`;
+  } else {
+    h = (lastProject && !S.tracks.some(t => t.items.length) ? `<div class="btns" style="margin:0 0 14px"><button class="primary" data-pa="reopen" title="Rouvrir le dernier projet enregistré">↺ Rouvrir « ${esc(stripExt(lastProject.name))} »</button></div>` : '') + `<h3>Mode d'emploi</h3><div class="muted">
+    <p>1. <b>Déposez des images</b> sur une piste (ou sur l'aperçu). La 1ʳᵉ image fixe la taille de l'animation (modifiable en haut).</p>
+    <p>2. Chaque image dure <b>${S.defFrames} frames</b> par défaut. Cliquez une image pour changer sa durée.</p>
+    <p>3. <b>Transition :</b> cliquez le <b style="color:var(--a2)">+</b> entre deux images, ou sélectionnez-en deux (Ctrl+clic) puis « ⇄ Transition ».</p>
+    <p>4. <b>Pistes :</b> Piste 1 (en haut) = premier plan, les pistes du dessous = arrière-plan. <b>Glissez un bloc où vous voulez</b> (à la frame près, même sur une autre piste) : le transparent avant est créé tout seul. Sélection multiple (Ctrl+A) = on déplace le groupe.</p>
+    <p><b>Timeline :</b> molette = zoom · molette sur les noms de pistes ou Ctrl+molette = défiler vers le bas · Maj+molette = défiler horizontalement · tête de lecture : attraper la règle ou le marqueur rouge · ⠿ = glisser une piste · ⋯ = options de piste (fin, opacité, hauteur) · bord bas d'une piste = sa hauteur · bordures bleues = redimensionner les zones · poignées sur une sélection = étirer tout le groupe · clic droit sur plusieurs pistes = aligner · poignées aux bords des blocs = durée · Maj+clic = plage, Ctrl+clic = ajout · <b>clic droit</b> = durée, supprimer les espaces…</p>
+    <p>5. <b>Enregistrer</b> (Ctrl+S) garde le projet modifiable ; <b>Exporter…</b> produit le GIF ou une séquence PNG.</p>
+    <p><kbd>Espace</kbd> lecture · <kbd>←</kbd><kbd>→</kbd> déplace la sélection d'une frame (sinon la tête de lecture), Maj = 5 frames · <kbd>Échap</kbd> désélectionner · <kbd>L</kbd>/<kbd>R</kbd> aligner la sélection à gauche/à droite · <kbd>Suppr</kbd> supprimer · <kbd>Ctrl+D</kbd> dupliquer · <kbd>Ctrl+Z</kbd> annuler · <kbd>Ctrl+Maj+Z</kbd> rétablir · <kbd>Ctrl+S</kbd> enregistrer · <kbd>Ctrl+O</kbd> ouvrir</p></div>`;
+  }
+  P.innerHTML = h;
+}
+$('#props').addEventListener('change', e => {
+  const f = S.sel.length === 1 && findItem(S.sel[0]); if (!f) return; const it = f.it, el = e.target;
+  snap();
+  const nf = el.dataset.secs ? Math.max(1, Math.round(parseFloat(el.value) * S.fps) || 1) : el.dataset.k === 'frames' ? Math.max(1, Math.round(+el.value) || 1) : null;
+  if (nf != null && it.type === 'trans') setTransFrames(f.t, it, nf);
+  else if (el.dataset.secs) it.frames = nf;
+  else if (el.dataset.k) { const k = el.dataset.k; it[k] = el.type === 'number' ? (k === 'frames' ? Math.max(1, Math.round(+el.value) || 1) : (+el.value || 0)) : el.value; if (k === 'scale' && !it.scale) it.scale = 100; }
+  renderAll();
+});
+$('#props').addEventListener('click', e => {
+  const a = e.target.dataset.pa; if (!a) return;
+  if (a === 'dur') openDur();
+  if (a === 'reopen') return reopenLastProject();
+  if (a === 'del') delSel(); if (a === 'dup') dupSel(); if (a === 'left') moveSel(-1); if (a === 'right') moveSel(1); if (a === 'trans') transFromSelection();
+  if (a === 'all') { const f = findItem(S.sel[0]); snap(); f.t.items.forEach(x => { if (x.type === 'image') x.frames = f.it.frames; }); renderAll(); }
+});
+
+/* ===================== GÉNÉRAL ===================== */
+function syncHeader() { if (S.tracks[0]) $('#iTH').value = S.tracks[0].h || 66; $('#iW').value = S.w || ''; $('#iH').value = S.h || ''; $('#iFps').value = fpsTxt(); $('#iFd').value = +(1 / S.fps).toFixed(4); $('#iDef').value = S.defFrames; $('#iTD').value = S.transDef || 12; $('#iLoop').value = S.loop; $('#iZoom').value = S.zoom; }
+function renderAll() { S.cur = clamp(S.cur, 0, total() - 1); syncHeader(); renderTL(); renderProps(); drawPreview(); fitCanvas(); updTitle(); renderFolder(); }
+$('#iW').onchange = e => { snap(); S.w = Math.max(1, +e.target.value | 0); if (!S.h) S.h = S.w; cache.clear(); renderAll(); };
+$('#iH').onchange = e => { snap(); S.h = Math.max(1, +e.target.value | 0); if (!S.w) S.w = S.h; cache.clear(); renderAll(); };
+$('#iFps').onchange = e => { S.fps = clamp(parseFloat(e.target.value) || 24, 1, 100); renderAll(); };
+$('#iFd').onchange = e => { const v = parseFloat(e.target.value); if (v > 0) S.fps = clamp(1 / v, 1, 100); renderAll(); };
+$('#iDef').onchange = e => { S.defFrames = Math.max(1, +e.target.value | 0); renderProps(); updTitle(); };
+$('#iTD').onchange = e => { S.transDef = Math.max(1, +e.target.value | 0); updTitle(); };
+$('#iLoop').onchange = e => { S.loop = +e.target.value; updTitle(); };
+$('#iZoom').oninput = e => { S.zoom = +e.target.value; renderTL(); };
+$('#bTrack').onclick = () => { snap(); const t = newTrack(S.tracks.length + 1); S.tracks.push(t); S.active = t.id; renderAll(); }; // nouvelle piste = en dessous (arrière-plan)
+$('#bReload').onclick = () => reloadImages(false);
+$('#bCut').onclick = () => setTool(tool === 'cut' ? 'sel' : 'cut');
+$('#bAddImg').onclick = async () => {
+  if (!window.showOpenFilePicker) { $('#fImg').click(); return; }
+  try {
+    const hs = await showOpenFilePicker({ multiple: true, id: 'gs-images', types: [{ description: 'Images', accept: { 'image/*': ['.png', '.apng', '.jpg', '.jpeg', '.gif', '.webp', '.avif', '.bmp', '.svg'] } }] });
+    await addFiles(await Promise.all(hs.map(h => h.getFile()))); maybeSuggestFolder(hs[0]);
+  } catch (e) { if (e.name !== 'AbortError') $('#fImg').click(); }
+};
+$('#fImg').onchange = async e => { await addFiles(e.target.files); e.target.value = ''; maybeSuggestFolder(null); };
+$('#bGap').onclick = addGap;
+$('#bTrans').onclick = transFromSelection;
+$('#bUndo').onclick = undo; $('#bRedo').onclick = redo;
+$('#tFirst').onclick = () => seek(0); $('#tLast').onclick = () => seek(total() - 1);
+$('#tPrev').onclick = () => seek(S.cur - 1); $('#tNext').onclick = () => seek(S.cur + 1);
+$('#tPlay').onclick = togglePlay;
+$('#bNew').onclick = () => { if (isDirty() && !confirm('Le projet a des modifications non enregistrées. Créer un nouveau projet quand même ?')) return; S.playing = false; S = fresh(); S.active = S.tracks[0].id; undoS.length = redoS.length = 0; cache.clear(); sizeKey = ''; proj = { name: 'Sans titre', handle: null, saved: null }; folderAsked = false; renderAll(); proj.saved = sig(); updTitle(); };
+$('#bOpen').onclick = openProject;
+$('#fProj').onchange = async e => { if (e.target.files[0]) await loadProject(e.target.files[0]); e.target.value = ''; };
+$('#bSave').onclick = () => saveProject(false);
+$('#bSaveAs').onclick = () => saveProject(true);
+document.addEventListener('keydown', e => { // raccourcis fichier, actifs partout
+  if (!(e.ctrlKey || e.metaKey)) return; const k = e.key.toLowerCase();
+  if (k === 's') { e.preventDefault(); saveProject(e.shiftKey); }
+  if (k === 'o') { e.preventDefault(); openProject(); }
+}, true);
+window.addEventListener('beforeunload', e => { if (isDirty()) { e.preventDefault(); e.returnValue = ''; } });
+$('#bExport').onclick = () => openExport();
+window.addEventListener('resize', () => { fitCanvas(); renderTL(); });
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', e => e.preventDefault());
+const view = $('#view');
+view.addEventListener('dragover', e => { e.preventDefault(); view.classList.add('over'); });
+view.addEventListener('dragleave', () => view.classList.remove('over'));
+view.addEventListener('drop', async e => { e.preventDefault(); view.classList.remove('over'); if (folderDrag) { const names = folderDrag.names; folderDrag = null; await addFiles(names.map(n => folder.files.get(n)).filter(Boolean)); return; } if (e.dataTransfer.files.length) await handleDrop(e.dataTransfer); });
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input,select,textarea')) return;
+  const k = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if ((e.ctrlKey || e.metaKey) && k === 'd') { e.preventDefault(); dupSel(); return; }
+  if ((e.ctrlKey || e.metaKey) && k === 'a') { e.preventDefault(); selectAllTrack(activeTrack()); return; }
+  if (!$('#durModal').classList.contains('hidden') || !$('#modal').classList.contains('hidden')) return;
+  if (e.key === ' ') { e.preventDefault(); togglePlay(); }
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    e.preventDefault(); const dir = e.key === 'ArrowLeft' ? -1 : 1;
+    if (S.sel.length) nudgeSel(dir * (e.shiftKey ? 5 : 1)); // déplace la sélection
+    else seek(S.cur + dir * (e.shiftKey ? 5 : 1));
+  }
+  if (e.key === 'Delete' || e.key === 'Backspace') delSel();
+  if (e.key === 'Escape') { if (tool !== 'sel') setTool('sel'); else { S.sel = []; renderTL(); renderProps(); } }
+  if (!e.ctrlKey && !e.metaKey && !e.altKey) { if (k === 'c') setTool(tool === 'cut' ? 'sel' : 'cut'); if (k === 'd' || k === 'v') setTool('sel'); }
+  if (!e.ctrlKey && !e.metaKey && !e.altKey && S.sel.length > 1) { // L / R : aligner la sélection à gauche / à droite
+    if (k === 'l') { e.preventDefault(); alignSel('start'); }
+    if (k === 'r') { e.preventDefault(); alignSel('end'); }
+  }
+});
+
+/* ===================== PROJET ===================== */
+function projectJSON() {
+  const images = {}; for (const [id, im] of Object.entries(S.images)) images[id] = { name: im.name, src: im.src };
+  // on ne garde que les images utilisées
+  const used = new Set(S.tracks.flatMap(t => t.items.filter(i => i.type === 'image').map(i => i.img)));
+  for (const id of Object.keys(images)) if (!used.has(id)) delete images[id];
+  return JSON.stringify({ app: 'gif-studio', version: 1, w: S.w, h: S.h, fps: S.fps, loop: S.loop, defFrames: S.defFrames, transDef: S.transDef, images, tracks: S.tracks });
+}
+/* nom du projet, état « enregistré », enregistrement rapide */
+let proj = { name: 'Sans titre', handle: null, saved: null };
+const sig = () => state() + '|' + S.fps + '|' + S.loop + '|' + S.defFrames + '|' + S.transDef;
+const isDirty = () => proj.saved !== null && sig() !== proj.saved && S.tracks.some(t => t.items.length);
+const stripExt = n => n.replace(/\.gifstudio\.json$|\.json$/i, '');
+function updTitle() {
+  const d = isDirty(), el = $('#projName');
+  el.textContent = proj.name + (d ? ' •' : ''); el.classList.toggle('dirty', d);
+  el.title = (proj.handle ? `Fichier : ${proj.handle.name}\nCtrl+S écrase ce fichier · Enregistrer sous… pour en créer un autre` : 'Pas encore enregistré (Ctrl+S)') + (d ? '\n• Modifications non enregistrées' : '');
+  document.title = (d ? '• ' : '') + proj.name + ' — GIF Studio';
+}
+let toastT;
+function toast(msg, ms = 3500) {
+  let t = $('#toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; document.body.appendChild(t); }
+  t.innerHTML = msg; t.classList.remove('hide'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hide'), ms);
+}
+async function saveProject(as) {
+  const blob = new Blob([projectJSON()], { type: 'application/json' });
+  try {
+    let h = as ? null : proj.handle;
+    if (!h && window.showSaveFilePicker) h = await showSaveFilePicker({ suggestedName: proj.name + '.gifstudio.json', types: [{ description: 'Projet GIF Studio', accept: { 'application/json': ['.json'] } }] });
+    if (h) {
+      if (h.queryPermission && (await h.queryPermission({ mode: 'readwrite' })) !== 'granted' && (await h.requestPermission({ mode: 'readwrite' })) !== 'granted') throw new Error('écriture refusée');
+      const w = await h.createWritable(); await w.write(blob); await w.close(); proj.handle = h; proj.name = stripExt(h.name); rememberProject(h);
+    }
+    else { const n = prompt('Nom du projet :', proj.name); if (n == null) return; proj.name = n.trim() || proj.name; await writeOut(null, blob, proj.name + '.gifstudio.json'); }
+    proj.saved = sig(); updTitle(); toast(`✅ Projet « ${esc(proj.name)} » enregistré`);
+  } catch (e) { if (e.name !== 'AbortError') alert('Enregistrement impossible : ' + e.message); }
+}
+async function openProject() {
+  if (isDirty() && !confirm('Le projet a des modifications non enregistrées. Ouvrir un autre projet quand même ?')) return;
+  if (window.showOpenFilePicker) {
+    try { const [h] = await showOpenFilePicker({ types: [{ description: 'Projet GIF Studio', accept: { 'application/json': ['.json'] } }] }); await loadProject(await h.getFile(), h); }
+    catch (e) { if (e.name !== 'AbortError') alert('Ouverture impossible : ' + e.message); }
+  } else $('#fProj').click();
+}
+async function loadProject(file, handle) {
+  try {
+    const o = JSON.parse(await file.text()); if (o.app !== 'gif-studio') throw new Error('Ce fichier n\'est pas un projet GIF Studio.');
+    S.playing = false; const n = fresh(); Object.assign(n, { w: o.w, h: o.h, fps: o.fps, loop: o.loop, defFrames: o.defFrames, transDef: o.transDef || 12, tracks: o.tracks }); S = n;
+    for (const [id, im] of Object.entries(o.images)) await registerImage(id, im.name, im.src);
+    S.active = S.tracks[0].id; undoS.length = redoS.length = 0; cache.clear(); sizeKey = '';
+    proj = { name: stripExt(file.name), handle: handle || null, saved: null }; folderAsked = !!folder; rememberProject(handle);
+    renderAll(); proj.saved = sig(); updTitle(); toast(`📂 Projet « ${esc(proj.name)} » ouvert`);
+  } catch (err) { alert('Ouverture impossible : ' + err.message); }
+}
+
+/* ===================== ENCODEUR GIF ===================== */
+class ByteOut {
+  constructor() { this.b = new Uint8Array(1 << 20); this.n = 0; }
+  grow(k) { if (this.n + k > this.b.length) { let L = this.b.length * 2; while (L < this.n + k) L *= 2; const nb = new Uint8Array(L); nb.set(this.b.subarray(0, this.n)); this.b = nb; } }
+  byte(v) { this.grow(1); this.b[this.n++] = v; }
+  bytes(a) { this.grow(a.length); this.b.set(a, this.n); this.n += a.length; }
+  u16(v) { this.byte(v & 255); this.byte((v >> 8) & 255); }
+  u32(v) { this.u16(v & 0xffff); this.u16((v >>> 16) & 0xffff); }
+  str(s) { for (const c of s) this.byte(c.charCodeAt(0)); }
+  out() { return this.b.slice(0, this.n); }
+}
+const LZW_CODES = new Int16Array(4096 * 256), LZW_STAMP = new Int32Array(4096 * 256); let LZW_GEN = 0;
+function lzw(out, idx) {
+  const clear = 256, eoi = 257; let codeSize = 9, maxcode = 511, next = 258, gen = ++LZW_GEN;
+  let cur = 0, bits = 0; const blk = new Uint8Array(255); let bn = 0;
+  const put = v => { blk[bn++] = v; if (bn === 255) { out.byte(255); out.bytes(blk); bn = 0; } };
+  const emit = c => { cur |= c << bits; bits += codeSize; while (bits >= 8) { put(cur & 255); cur >>>= 8; bits -= 8; } if (next > maxcode && codeSize < 12) { codeSize++; maxcode = (1 << codeSize) - 1; } };
+  out.byte(8); emit(clear);
+  let prefix = idx[0];
+  for (let i = 1; i < idx.length; i++) {
+    const k = idx[i], key = (prefix << 8) | k;
+    if (LZW_STAMP[key] === gen) { prefix = LZW_CODES[key]; continue; }
+    emit(prefix);
+    if (next < 4096) { LZW_CODES[key] = next++; LZW_STAMP[key] = gen; }
+    else { emit(clear); codeSize = 9; maxcode = 511; next = 258; gen = ++LZW_GEN; }
+    prefix = k;
+  }
+  emit(prefix); emit(eoi);
+  if (bits > 0) put(cur & 255);
+  if (bn) { out.byte(bn); out.bytes(blk.subarray(0, bn)); }
+  out.byte(0);
+}
+// Quantification "median cut" sur histogramme 18 bits + tramage Floyd-Steinberg optionnel
+/* Quantification : histogramme 18 bits → palette (median cut) → indices (diffusion d'erreur Floyd-Steinberg).
+   La palette peut être construite sur TOUTE l'animation (stable, pas de scintillement) ou par frame. */
+const QSZ = 1 << 18;
+const newHist = () => ({ cnt: new Uint32Array(QSZ), sr: new Float64Array(QSZ), sg: new Float64Array(QSZ), sb: new Float64Array(QSZ) });
+function histAdd(H, data, N, o, step, skip) {
+  const [mr, mg, mb] = o.matte;
+  for (let i = 0; i < N; i += step) {
+    if (skip && skip[i]) continue;
+    const a = data[i * 4 + 3]; if (o.transparent && a < o.thr) continue;
+    let r = data[i * 4], g = data[i * 4 + 1], b = data[i * 4 + 2];
+    if (a < 255) { const f = a / 255; r = r * f + mr * (1 - f); g = g * f + mg * (1 - f); b = b * f + mb * (1 - f); }
+    const k = ((r >> 2) << 12) | ((g >> 2) << 6) | (b >> 2);
+    H.cnt[k]++; H.sr[k] += r; H.sg[k] += g; H.sb[k] += b;
+  }
+}
+// index 0 réservé (transparent) si transparence ou optimisation « pixels identiques → transparents »
+// 1) median cut (on coupe la boîte qui a la plus grosse erreur, selon son axe le plus étalé)
+// 2) affinage k-moyennes : chaque couleur de la palette se recentre sur un vrai groupe de couleurs de l'image
+//    (évite qu'un gris neutre et un gris bleuté soient fusionnés en une teinte intermédiaire qui n'existe pas)
+const QW = [3, 4, 2]; // poids perceptifs R, G, B
+function buildPalette(H, o) {
+  const { cnt, sr, sg, sb } = H, reserve = (o.transparent || o.optim) ? 1 : 0, maxC = Math.max(1, Math.min(o.colors, 256) - reserve);
+  const used = []; for (let k = 0; k < QSZ; k++) if (cnt[k]) used.push(k);
+  const U = used.length, ur = new Float32Array(U), ug = new Float32Array(U), ub = new Float32Array(U), un = new Float64Array(U);
+  for (let j = 0; j < U; j++) { const k = used[j], n = cnt[k]; un[j] = n; ur[j] = sr[k] / n; ug[j] = sg[k] / n; ub[j] = sb[k] / n; }
+  const mkBox = list => {
+    let n = 0, r = 0, g = 0, b = 0, rr = 0, gg = 0, bb = 0;
+    for (const j of list) { const w = un[j]; n += w; r += w * ur[j]; g += w * ug[j]; b += w * ub[j]; rr += w * ur[j] * ur[j]; gg += w * ug[j] * ug[j]; bb += w * ub[j] * ub[j]; }
+    const vr = (rr - r * r / n) * QW[0], vg = (gg - g * g / n) * QW[1], vb = (bb - b * b / n) * QW[2], m = Math.max(vr, vg, vb);
+    return { list, n, sse: list.length > 1 ? vr + vg + vb : -1, ch: m === vg ? 1 : m === vr ? 0 : 2 };
+  };
+  const boxes = U ? [mkBox([...Array(U).keys()])] : [];
+  while (boxes.length < maxC) {
+    let bi = -1, bs = 0; for (let i = 0; i < boxes.length; i++) if (boxes[i].sse > bs) { bs = boxes[i].sse; bi = i; }
+    if (bi < 0) break;
+    const { list, n, ch } = boxes[bi], A = ch === 0 ? ur : ch === 1 ? ug : ub;
+    list.sort((x, y) => A[x] - A[y]);
+    // coupe à la médiane pondérée, mais jamais une moitié vide (bug quand une couleur domine, ex. un fond uni)
+    let acc = 0, i = 0; for (; i < list.length - 1; i++) { acc += un[list[i]]; if (acc >= n / 2) break; }
+    const cut = Math.min(Math.max(i + 1, 1), list.length - 1);
+    boxes[bi] = mkBox(list.slice(0, cut)); boxes.push(mkBox(list.slice(cut)));
+  }
+  let K = boxes.length; const cr = new Float64Array(K), cg = new Float64Array(K), cb = new Float64Array(K);
+  boxes.forEach((bx, c) => { let n = 0, r = 0, g = 0, b = 0; for (const j of bx.list) { const w = un[j]; n += w; r += w * ur[j]; g += w * ug[j]; b += w * ub[j]; } cr[c] = r / n; cg[c] = g / n; cb[c] = b / n; });
+  // k-moyennes (pondérées par le nombre de pixels)
+  if (K > 1 && U > K) {
+    const asg = new Int16Array(U), ar = new Float64Array(K), ag = new Float64Array(K), ab = new Float64Array(K), an = new Float64Array(K);
+    const iters = U * K > 4e6 ? 4 : 8;
+    for (let it = 0; it < iters; it++) {
+      ar.fill(0); ag.fill(0); ab.fill(0); an.fill(0); let worstJ = -1, worstD = -1;
+      for (let j = 0; j < U; j++) {
+        const r = ur[j], g = ug[j], b = ub[j]; let best = 0, bd = 1e18;
+        for (let c = 0; c < K; c++) { const dr = r - cr[c], dg = g - cg[c], db = b - cb[c], d = dr * dr * 3 + dg * dg * 4 + db * db * 2; if (d < bd) { bd = d; best = c; } }
+        asg[j] = best; const w = un[j]; ar[best] += w * r; ag[best] += w * g; ab[best] += w * b; an[best] += w;
+        if (bd * w > worstD) { worstD = bd * w; worstJ = j; }
+      }
+      for (let c = 0; c < K; c++) {
+        if (an[c]) { cr[c] = ar[c] / an[c]; cg[c] = ag[c] / an[c]; cb[c] = ab[c] / an[c]; }
+        else if (worstJ >= 0) { cr[c] = ur[worstJ]; cg[c] = ug[worstJ]; cb[c] = ub[worstJ]; worstD = -1; } // groupe vide : on le place sur la couleur la plus mal servie
+      }
+    }
+  }
+  const pal = new Uint8Array(768); if (reserve) { pal[0] = o.matte[0]; pal[1] = o.matte[1]; pal[2] = o.matte[2]; }
+  for (let c = 0; c < K; c++) { const p = (c + reserve) * 3; pal[p] = Math.round(cr[c]); pal[p + 1] = Math.round(cg[c]); pal[p + 2] = Math.round(cb[c]); }
+  const PC = Math.max(K + reserve, reserve + 1);
+  const lut = new Int16Array(QSZ).fill(-1);
+  const near = k => {
+    let v = lut[k]; if (v >= 0) return v;
+    let r, g, b; if (cnt[k]) { r = sr[k] / cnt[k]; g = sg[k] / cnt[k]; b = sb[k] / cnt[k]; } else { r = (k >> 12) * 4 + 2; g = ((k >> 6) & 63) * 4 + 2; b = (k & 63) * 4 + 2; }
+    let best = reserve, bd = 1e9;
+    for (let j = reserve; j < PC; j++) { const dr = r - pal[j * 3], dg = g - pal[j * 3 + 1], db = b - pal[j * 3 + 2], d = dr * dr * 3 + dg * dg * 4 + db * db * 2; if (d < bd) { bd = d; best = j; } }
+    return lut[k] = best;
+  };
+  return { pal, PC, reserve, near };
+}
+// skip[i] = 1 : pixel laissé transparent (identique à ce qui est déjà affiché) ; l'erreur de tramage n'y est pas propagée
+function mapIdx(P, data, w, h, o, skip) {
+  const N = w * h, rgb = new Float32Array(N * 3), isT = new Uint8Array(N), [mr, mg, mb] = o.matte;
+  for (let i = 0; i < N; i++) {
+    const a = data[i * 4 + 3];
+    if ((skip && skip[i]) || (o.transparent && a < o.thr)) { isT[i] = 1; continue; }
+    let r = data[i * 4], g = data[i * 4 + 1], b = data[i * 4 + 2];
+    if (a < 255) { const f = a / 255; r = r * f + mr * (1 - f); g = g * f + mg * (1 - f); b = b * f + mb * (1 - f); }
+    rgb[i * 3] = r; rgb[i * 3 + 1] = g; rgb[i * 3 + 2] = b;
+  }
+  const { pal, near } = P, idx = new Uint8Array(N), D = o.dither;
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+    if (isT[i]) { idx[i] = 0; continue; }
+    const r = clamp(rgb[i * 3], 0, 255), g = clamp(rgb[i * 3 + 1], 0, 255), b = clamp(rgb[i * 3 + 2], 0, 255);
+    const p = near(((r >> 2) << 12) | ((g >> 2) << 6) | (b >> 2)); idx[i] = p;
+    if (D > 0) {
+      const er = (r - pal[p * 3]) * D, eg = (g - pal[p * 3 + 1]) * D, eb = (b - pal[p * 3 + 2]) * D;
+      const add = (j, f) => { if (isT[j]) return; rgb[j * 3] += er * f; rgb[j * 3 + 1] += eg * f; rgb[j * 3 + 2] += eb * f; };
+      if (x + 1 < w) add(i + 1, 7 / 16);
+      if (y + 1 < h) { if (x > 0) add(i + w - 1, 3 / 16); add(i + w, 5 / 16); if (x + 1 < w) add(i + w + 1, 1 / 16); }
+    }
+  }
+  return idx;
+}
+function quantize(data, w, h, o) { const H = newHist(); histAdd(H, data, w * h, o, 1); const P = buildPalette(H, o); return { pal: P.pal, idx: mapIdx(P, data, w, h, o) }; }
+// GIF89a : palette globale optionnelle, frames rectangulaires, méthode d'effacement au choix
+class GifWriter {
+  constructor(w, h, loop, gpal) {
+    this.w = w; this.h = h; const B = this.B = new ByteOut();
+    B.str('GIF89a'); B.u16(w); B.u16(h); B.byte(gpal ? 0xF7 : 0x70); B.byte(0); B.byte(0);
+    if (gpal) B.bytes(gpal);
+    if (loop !== 1) { B.byte(0x21); B.byte(0xFF); B.byte(11); B.str('NETSCAPE2.0'); B.byte(3); B.byte(1); B.u16(loop === 0 ? 0 : loop - 1); B.byte(0); }
+  }
+  frame({ x = 0, y = 0, w, h, idx, delay, disposal, transparent, lpal }) {
+    const B = this.B;
+    B.byte(0x21); B.byte(0xF9); B.byte(4); B.byte((disposal << 2) | (transparent ? 1 : 0)); B.u16(delay); B.byte(0); B.byte(0);
+    B.byte(0x2C); B.u16(x); B.u16(y); B.u16(w); B.u16(h); B.byte(lpal ? 0x87 : 0); if (lpal) B.bytes(lpal);
+    lzw(B, idx);
+  }
+  finish() { this.B.byte(0x3B); return this.B.out(); }
+}
+
+/* ===================== ZIP (stockage) ===================== */
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(a) { let c = 0xFFFFFFFF; for (let i = 0; i < a.length; i++) c = CRC[(c ^ a[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function makeZip(files) {
+  const B = new ByteOut(), cd = [];
+  for (const f of files) {
+    const name = new TextEncoder().encode(f.name), crc = crc32(f.data), off = B.n;
+    B.u32(0x04034b50); B.u16(20); B.u16(0); B.u16(0); B.u16(0); B.u16(33); B.u32(crc); B.u32(f.data.length); B.u32(f.data.length); B.u16(name.length); B.u16(0); B.bytes(name); B.bytes(f.data);
+    cd.push({ name, crc, size: f.data.length, off });
+  }
+  const cdStart = B.n;
+  for (const c of cd) { B.u32(0x02014b50); B.u16(20); B.u16(20); B.u16(0); B.u16(0); B.u16(0); B.u16(33); B.u32(c.crc); B.u32(c.size); B.u32(c.size); B.u16(c.name.length); B.u16(0); B.u16(0); B.u16(0); B.u16(0); B.u32(0); B.u32(c.off); B.bytes(c.name); }
+  const cdSize = B.n - cdStart;
+  B.u32(0x06054b50); B.u16(0); B.u16(0); B.u16(cd.length); B.u16(cd.length); B.u32(cdSize); B.u32(cdStart); B.u16(0);
+  return B.out();
+}
+
+/* ===================== EXPORT ===================== */
+const tick = () => new Promise(r => setTimeout(r, 0));
+const hex2rgb = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16));
+function gifOptions() {
+  return { scale: clamp(+$('#xScale').value || 100, 1, 400), transparent: $('#xTransp').checked, matte: hex2rgb($('#xMatte').value), matteHex: $('#xMatte').value, thr: +$('#xThr').value, colors: clamp(+$('#xColors').value | 0, 2, 256), dither: +$('#xDither').value, merge: $('#xMerge').checked, globalPal: $('#xPal').value === 'global', optim: $('#xOptim').checked };
+}
+function updXInfo() {
+  const fmt = $('#xFmt').value; $('#gifOpts').style.display = fmt === 'gif' ? '' : 'none';
+  const o = gifOptions(), tot = total(), ow = Math.max(1, Math.round(S.w * o.scale / 100)), oh = Math.max(1, Math.round(S.h * o.scale / 100));
+  $('#xDim').textContent = S.w ? `→ ${ow}×${oh} px` : ''; $('#xThrV').textContent = Math.round(o.thr / 255 * 100) + ' %';
+  $('#xPrevBox').style.display = fmt === 'gif' ? '' : 'none'; $('#xThrBox').style.display = o.transparent ? '' : 'none';
+  $('#xMatteL').textContent = o.transparent ? 'Couleur des bords adoucis' : 'Couleur de fond';
+  $('#xMatteH').textContent = o.transparent ? 'Les pixels à moitié transparents (bords lissés, ombres) sont mélangés avec cette couleur. Mets la couleur du fond sur lequel le GIF sera affiché : blanc pour un email classique.' : 'Remplit tout ce qui est transparent dans tes images.';
+  schedPrev();
+  let warn = S.fps > 50 ? '<br>⚠ Au-delà de 50 fps, beaucoup de lecteurs GIF ralentissent l\'animation.' : '';
+  $('#xInfo').innerHTML = fmt === 'proj' ? 'Sauvegarde complète (images originales incluses), à rouvrir avec « Ouvrir un projet ».' : `${tot} frames · ${(tot / S.fps).toFixed(2)} s à ${fpsTxt()} fps${fmt === 'png' ? ` · ${S.w}×${S.h} px, qualité originale` : ''}${warn}`;
+}
+function openExport(fmt) {
+  if (fmt) $('#xFmt').value = fmt; $('#xProg').hidden = true; $('#xGo').disabled = false; exportAbort = false;
+  const fr = $('#xFrame'); fr.max = Math.max(0, total() - 1); fr.value = Math.min(S.cur, +fr.max);
+  $('#modal').classList.remove('hidden'); updXInfo();
+}
+['#xFmt', '#xScale', '#xThr', '#xTransp', '#xMatte', '#xColors', '#xDither', '#xFrame', '#xZoom', '#xPal', '#xOptim'].forEach(s => $(s).addEventListener('input', updXInfo));
+['#xDither', '#xZoom', '#xFmt', '#xPal'].forEach(s => $(s).addEventListener('change', updXInfo));
+// aperçu : la frame choisie passe par exactement le même traitement que l'export GIF
+let prevT = null, prevOrig = null, prevGif = null;
+function schedPrev() { clearTimeout(prevT); prevT = setTimeout(drawXPrev, 120); }
+let prevGen = 0, prevPalReady = true;
+async function drawXPrev() {
+  const gen = ++prevGen;
+  if ($('#modal').classList.contains('hidden') || $('#xFmt').value !== 'gif' || !S.w) return;
+  const o = gifOptions(), ow = Math.max(1, Math.round(S.w * o.scale / 100)), oh = Math.max(1, Math.round(S.h * o.scale / 100));
+  const f = clamp(+$('#xFrame').value || 0, 0, Math.max(0, total() - 1)); $('#xFrameV').textContent = `${f + 1} / ${total()}`;
+  const full = mk(S.w, S.h), fx = full.getContext('2d', { willReadFrequently: true });
+  renderFrame(f, fx, o.transparent ? null : o.matteHex);
+  const sm = mk(ow, oh), sx = sm.getContext('2d', { willReadFrequently: true }); sx.imageSmoothingQuality = 'high'; sx.drawImage(full, 0, 0, ow, oh);
+  const src = sx.getImageData(0, 0, ow, oh); prevOrig = sm;
+  let pal, idx;
+  if (o.globalPal) {
+    if (!(gpalCache && prevPalReady)) { $('#xFrameV').textContent += ' · palette…'; }
+    const P = await globalPalette(o, ow, oh); if (prevGen !== gen) return; pal = P.pal; idx = mapIdx(P, src.data, ow, oh, o);
+  } else ({ pal, idx } = quantize(src.data, ow, oh, o));
+  const out = sx.createImageData(ow, oh), d = out.data;
+  $('#xFrameV').textContent = `${f + 1} / ${total()}`;
+  for (let i = 0; i < idx.length; i++) { const p = idx[i]; if (o.transparent && p === 0) { d[i * 4 + 3] = 0; continue; } d[i * 4] = pal[p * 3]; d[i * 4 + 1] = pal[p * 3 + 1]; d[i * 4 + 2] = pal[p * 3 + 2]; d[i * 4 + 3] = 255; }
+  const g = mk(ow, oh); g.getContext('2d').putImageData(out, 0, 0); prevGif = g;
+  showXPrev(prevGif);
+}
+function showXPrev(src) {
+  const c = $('#xCan'), box = $('#xPrev'); if (!src) return;
+  c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0);
+  const z = $('#xZoom').value, k = z === 'fit' ? Math.min((box.clientWidth - 4) / src.width, (box.clientHeight - 4) / src.height) : +z;
+  c.style.width = src.width * k + 'px'; c.style.height = src.height * k + 'px';
+}
+$('#xPrev').addEventListener('pointerdown', e => { e.preventDefault(); showXPrev(prevOrig); });
+['pointerup', 'pointerleave'].forEach(ev => $('#xPrev').addEventListener(ev, () => showXPrev(prevGif)));
+$('#xCancel').onclick = () => { exportAbort = true; $('#modal').classList.add('hidden'); };
+let exportAbort = false;
+async function pickHandle(name, desc, mime, ext) {
+  if (!window.showSaveFilePicker) return null;
+  const opts = { suggestedName: name, types: [{ description: desc, accept: { [mime]: [ext] } }] };
+  const near = proj.handle || lastProject || (folder && folder.handle); // dossier du projet (sinon dernier projet / dossier d'images)
+  if (near) opts.startIn = near; else opts.id = 'gs-export';
+  try { return await showSaveFilePicker(opts); }
+  catch (e) {
+    if (e.name === 'AbortError') throw e;
+    if (opts.startIn) { delete opts.startIn; opts.id = 'gs-export'; try { return await showSaveFilePicker(opts); } catch (e2) { if (e2.name === 'AbortError') throw e2; } }
+    return null;
+  }
+}
+async function writeOut(handle, blob, name) {
+  if (handle) { const w = await handle.createWritable(); await w.write(blob); await w.close(); return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+// rend les frames de la timeline à la taille d'export, en fusionnant les frames identiques consécutives
+async function* gifFrames(o, ow, oh, onProg) {
+  const tot = total(), full = mk(S.w, S.h), fx = full.getContext('2d', { willReadFrequently: true });
+  const small = (ow !== S.w || oh !== S.h) ? mk(ow, oh) : null, sx = small && small.getContext('2d', { willReadFrequently: true });
+  let pend = null, prev32 = null;
+  for (let f = 0; f < tot; f++) {
+    if (exportAbort) throw new Error('annulé');
+    renderFrame(f, fx, o.transparent ? null : o.matteHex);
+    let data;
+    if (small) { sx.clearRect(0, 0, ow, oh); sx.imageSmoothingQuality = 'high'; sx.drawImage(full, 0, 0, ow, oh); data = sx.getImageData(0, 0, ow, oh).data; }
+    else data = fx.getImageData(0, 0, ow, oh).data;
+    const d32 = new Uint32Array(data.buffer);
+    if (o.merge && prev32) { let same = true; for (let i = 0; i < d32.length; i++) if (d32[i] !== prev32[i]) { same = false; break; } if (same) { pend.end = f + 1; continue; } }
+    if (pend) yield pend;
+    pend = { data, start: f, end: f + 1 }; prev32 = d32;
+    onProg && onProg((f + 1) / tot); if (f % 4 === 3) await tick();
+  }
+  if (pend) yield pend;
+}
+// palette commune à toute l'animation (échantillonnage régulier si l'animation est très grande)
+let gpalCache = null;
+async function globalPalette(o, ow, oh, onProg) {
+  const key = JSON.stringify([state(), S.fps, ow, oh, o.transparent, o.thr, o.matteHex, o.colors, o.optim, o.merge, Object.keys(S.images).map(id => S.images[id].src.length)]);
+  if (gpalCache && gpalCache.key === key) return gpalCache.P;
+  const H = newHist(), N = ow * oh; let step = Math.max(1, Math.ceil(total() * N / 8e6)); if (step > 1 && step % 2 === 0) step++;
+  for await (const fr of gifFrames(o, ow, oh, onProg)) histAdd(H, fr.data, N, o, step);
+  const P = buildPalette(H, o); gpalCache = { key, P }; return P;
+}
+async function buildGif(o, onProg) {
+  const ow = Math.max(1, Math.round(S.w * o.scale / 100)), oh = Math.max(1, Math.round(S.h * o.scale / 100)), N = ow * oh;
+  const P = o.globalPal ? await globalPalette(o, ow, oh, v => onProg && onProg(v * 0.4)) : null;
+  const enc = new GifWriter(ow, oh, S.loop, P ? P.pal : null);
+  const cs = f => Math.round(f * 100 / S.fps), T = (d, i) => o.transparent && d[i * 4 + 3] < o.thr;
+  let shown = null, cur = null, nFrames = 0; // shown = ce que le lecteur affiche (null = toile vide)
+  const emit = (c, next) => {
+    const d = c.data;
+    // un pixel qui redevient transparent à la frame suivante oblige à effacer la toile après celle-ci
+    let clear = false;
+    if (next && o.transparent) for (let i = 0; i < N; i++) if (!T(d, i) && T(next.data, i)) { clear = true; break; }
+    // zone qui change par rapport à l'affichage (frames minimales)
+    let x0 = 0, y0 = 0, x1 = ow - 1, y1 = oh - 1;
+    if (o.optim && !clear) {
+      x0 = ow; y0 = oh; x1 = -1; y1 = -1;
+      for (let y = 0, i = 0; y < oh; y++) for (let x = 0; x < ow; x++, i++) {
+        const same = shown ? (T(d, i) && T(shown, i)) || (d[i * 4] === shown[i * 4] && d[i * 4 + 1] === shown[i * 4 + 1] && d[i * 4 + 2] === shown[i * 4 + 2] && d[i * 4 + 3] === shown[i * 4 + 3]) : T(d, i);
+        if (!same) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      }
+      if (x1 < 0) { x0 = y0 = 0; x1 = y1 = 0; }
+    }
+    const rw = x1 - x0 + 1, rh = y1 - y0 + 1, sub = new Uint8ClampedArray(rw * rh * 4), skip = o.optim ? new Uint8Array(rw * rh) : null;
+    for (let y = 0; y < rh; y++) {
+      const si = ((y + y0) * ow + x0) * 4; sub.set(d.subarray(si, si + rw * 4), y * rw * 4);
+      if (skip && shown) for (let x = 0; x < rw; x++) { const i = (y + y0) * ow + x + x0; if ((T(d, i) && T(shown, i)) || (d[i * 4] === shown[i * 4] && d[i * 4 + 1] === shown[i * 4 + 1] && d[i * 4 + 2] === shown[i * 4 + 2] && d[i * 4 + 3] === shown[i * 4 + 3])) skip[y * rw + x] = 1; }
+    }
+    let PP = P, lpal = null;
+    if (!PP) { const H = newHist(); histAdd(H, sub, rw * rh, o, 1, skip); PP = buildPalette(H, o); lpal = PP.pal; }
+    const idx = mapIdx(PP, sub, rw, rh, o, skip);
+    enc.frame({ x: x0, y: y0, w: rw, h: rh, idx, delay: Math.max(2, cs(c.end) - cs(c.start)), disposal: clear ? 2 : 1, transparent: !!(o.transparent || o.optim), lpal });
+    nFrames++; shown = clear ? null : d;
+  };
+  for await (const fr of gifFrames(o, ow, oh, v => onProg && onProg((P ? 0.4 : 0) + v * (P ? 0.6 : 1)))) { if (cur) emit(cur, fr); cur = fr; }
+  if (cur) emit(cur, null);
+  return { blob: new Blob([enc.finish()], { type: 'image/gif' }), frames: nFrames, w: ow, h: oh };
+}
+async function buildPngZip(onProg) {
+  const tot = total(), c = mk(S.w, S.h), x = c.getContext('2d'), files = [], pad = String(tot).length;
+  for (let f = 0; f < tot; f++) {
+    if (exportAbort) throw new Error('annulé');
+    renderFrame(f, x);
+    const b = await new Promise(r => c.toBlob(r, 'image/png'));
+    files.push({ name: `frame_${String(f + 1).padStart(pad, '0')}.png`, data: new Uint8Array(await b.arrayBuffer()) });
+    onProg((f + 1) / tot);
+  }
+  return new Blob([makeZip(files)], { type: 'application/zip' });
+}
+$('#xGo').onclick = async () => {
+  const fmt = $('#xFmt').value; exportAbort = false;
+  if (fmt !== 'proj' && !S.w) { alert('Ajoutez d\'abord des images.'); return; }
+  const base = proj.name === 'Sans titre' ? 'animation' : proj.name;
+  const spec = { gif: [base + '.gif', 'Image GIF', 'image/gif', '.gif'], png: [base + '_frames.zip', 'Archive ZIP', 'application/zip', '.zip'], proj: [base + '.gifstudio.json', 'Projet GIF Studio', 'application/json', '.json'] }[fmt];
+  let handle; try { handle = await pickHandle(...spec); } catch { return; }
+  const prog = $('#xProg'); prog.hidden = false; prog.value = 0; $('#xGo').disabled = true;
+  const t0 = performance.now();
+  try {
+    let blob, info = '';
+    if (fmt === 'proj') blob = new Blob([projectJSON()], { type: 'application/json' });
+    else if (fmt === 'png') blob = await buildPngZip(v => prog.value = v);
+    else { const r = await buildGif(gifOptions(), v => prog.value = v); blob = r.blob; info = ` · ${r.frames} frames GIF (${total()} frames timeline) · ${r.w}×${r.h}`; }
+    await writeOut(handle, blob, spec[0]);
+    prog.value = 1;
+    $('#modal').classList.add('hidden');
+    toast(`✅ ${esc(spec[0])} enregistré · ${(blob.size / 1024 / 1024).toFixed(2)} Mo${info}` + (fmt === 'gif' && blob.size > 10 * 1024 * 1024 ? '<br>⚠ Plus de 10 Mo : pour un email, réduisez l\'échelle ou le nombre de couleurs.' : ''), 7000);
+    $('#xInfo').innerHTML = `✅ Enregistré : <b>${(blob.size / 1024 / 1024).toFixed(2)} Mo</b>${info} · ${((performance.now() - t0) / 1000).toFixed(1)} s` + (fmt === 'gif' && blob.size > 10 * 1024 * 1024 ? '<br>⚠ Plus de 10 Mo : pour un email, réduisez l\'échelle ou le nombre de couleurs.' : '');
+  } catch (err) { $('#xInfo').textContent = 'Export interrompu : ' + err.message; }
+  $('#xGo').disabled = false;
+};
+
+// API de test / debug
+window.GS = { get S() { return S; }, addFiles, buildGif, renderAll, insertTrans, total, renderFrame };
+renderAll(); proj.saved = sig(); updTitle();
+</script>
+</body>
+</html>
